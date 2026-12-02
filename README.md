@@ -64,3 +64,15 @@ Base de datos: **sección 34** de `supabase.sql` (tabla `reclamos`; el público 
 - **Enlaces `?zona=`**: `https://zonaqro.com/?zona=Juriquilla` deja elegida esa zona (si no existe, se ignora).
 - **Admin → Compartir**: por zona, un texto para vecinos y otro para negocios, listos para copiar (corto, gratuito, sin emojis), con el enlace de la zona y `utm_source=grupo&utm_medium=vecinal&utm_campaign=<ola>`. Revisa las reglas de cada grupo y publica una sola vez. Los textos son propuestos: edítalos en `index.html` (`textoVecinos` y `textoNegocios`) si quieres otro tono.
 - **Compartir mi ficha**: en el enlace personal de edición, el negocio con ficha publicada ve un botón para mandarla por WhatsApp (o copiar el texto), con `utm_source=compartir&utm_medium=negocio`.
+
+## SEO local (páginas por categoría, zona y eventos)
+
+`scripts/generar-paginas.js` (lo corre `paginas.yml` a diario y a mano) genera, solo con datos públicos:
+
+- `/n/…` ficha de cada negocio completo (LocalBusiness + migas de pan).
+- `/z/<zona>/` zona (indexable solo si tiene 3 fichas completas; si no, `noindex`).
+- `/c/<categoría>/` y `/z/<zona>/<categoría>/`: solo existen con **3 o más** negocios con ficha completa (`MIN_LISTA`).
+- `/eventos/`: solo si hay eventos aprobados próximos y completos (Event con fecha, hora si es real, gratis → oferta $0).
+- `sitemap.xml` solo con páginas que existen e indexables; `robots.txt`.
+
+Las listas no publican teléfonos. Prueba: `node tests/seo.js` (no toca Supabase). Sin SQL.
