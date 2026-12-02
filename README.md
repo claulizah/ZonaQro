@@ -37,6 +37,15 @@ Flujo para invitar negocios que todavía no se registran:
 Base de datos: **sección 33** de `supabase.sql` (tabla `prospectos`, solo la administradora). Si no se ha corrido, la pestaña lo avisa. Son números de terceros: úsalos solo para esta invitación y borra a quien lo pida (retención y aviso: por confirmar con revisión legal).
 
 
+## Página para negocios (`#negocios`)
+
+Es la página a la que apuntan los anuncios y los mensajes de reclutamiento. Muestra el título "Aparece gratis en ZonaQro", tres beneficios en tres líneas, un **ejemplo de ficha** (negocio inventado, marcado como ejemplo y sin enlaces), el **registro corto**, "Qué te llevas", "Cómo funciona" y preguntas frecuentes. No habla de mimx ni de precios (lo cubre una prueba).
+
+- **Registro corto**: nombre, WhatsApp, zona, categoría y cómo atiende (local, a domicilio o desde casa). Crea una solicitud *pendiente* con lo mínimo; después se completan horario y fotos con el enlace personal (admin → Pedir datos). Usa el mismo filtro anti-spam (campo escondido y 2.5 s mínimo) y los mismos límites de la base (SQL 29). No requiere SQL nuevo.
+- **Formulario completo**: sigue en `#registrar` (hay un enlace desde la página).
+- **Medición por ola**: el enlace puede traer `?utm_source=…&utm_medium=…&utm_campaign=…`. El sitio guarda la etiqueta 7 días (primer contacto gana) y la manda al registrar, ya sea con el formulario corto o con el completo; se ve en **Métricas → Campañas**. **Límites de las etiquetas**: fuente 20 letras, medio 12 y campaña 24 (minúsculas, números, guion y guion bajo); si te pasas, el sitio las recorta (por eso se usa `utm_medium=reclutar`).
+
+
 ## Reclamar una ficha (negocios agregados por ZonaQro)
 
 Las fichas "Agregado por ZonaQro" muestran **¿Es tu negocio? Reclámalo**. El dueño deja su WhatsApp (y, si quiere, su nombre) y acepta el aviso de privacidad; no se publica nada y la ficha no cambia.
