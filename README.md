@@ -46,6 +46,17 @@ Es la página a la que apuntan los anuncios y los mensajes de reclutamiento. Mue
 - **Medición por ola**: el enlace puede traer `?utm_source=…&utm_medium=…&utm_campaign=…`. El sitio guarda la etiqueta 7 días (primer contacto gana) y la manda al registrar, ya sea con el formulario corto o con el completo; se ve en **Métricas → Campañas**. **Límites de las etiquetas**: fuente 20 letras, medio 12 y campaña 24 (minúsculas, números, guion y guion bajo); si te pasas, el sitio las recorta (por eso se usa `utm_medium=reclutar`).
 
 
+## Reclamar una ficha (negocios agregados por ZonaQro)
+
+Las fichas "Agregado por ZonaQro" muestran **¿Es tu negocio? Reclámalo**. El dueño deja su WhatsApp (y, si quiere, su nombre) y acepta el aviso de privacidad; no se publica nada y la ficha no cambia.
+
+1. **Admin → Reclamos** (también sale en "Hoy toca"): cada reclamo aparece como *Reclamo pendiente*, con dos botones de WhatsApp: **confirmar con el WhatsApp que ya está en la ficha** (lo más seguro) o escribir a quien reclama.
+2. **Aprobar y verificar**: pide confirmación; marca la ficha como verificada (la palomita que ya existe) y deja el reclamo aprobado. Después ofrece **Enviar enlace de edición** al WhatsApp de quien reclamó. **Rechazar** guarda un motivo que solo ves tú.
+3. Solo se puede reclamar una ficha aprobada, agregada por ZonaQro, que no sea de referencia y que aún no esté verificada. Límites: un reclamo pendiente por negocio y WhatsApp, 3 por WhatsApp al día y 20 por hora, más el campo escondido y los 2.5 s mínimos.
+
+Base de datos: **sección 34** de `supabase.sql` (tabla `reclamos`; el público solo puede insertar, nunca leer). Si no se ha corrido, la ficha ofrece reclamar por WhatsApp con el nombre del negocio y el admin avisa que falta.
+
+
 ## Material para compartir
 
 - **Imagen por zona** (`og/<zona>.png`, 1200 x 630; estilo editorial: crema, serifa y un solo verde). Se genera a mano con `node scripts/generar-og.js` (necesita Playwright) cuando cambie la lista de zonas o el diseño, y las imágenes se guardan en el repo.
