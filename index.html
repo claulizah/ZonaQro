@@ -26,7 +26,7 @@
   --bg:#F4F7F2; --surface:#FFFFFF; --ink:#17231C; --muted:#56665B; --line:#D9E2D6;
   --agave:#2C674B; --agave-ink:#FFFFFF; --soft-agave:#E2EEE6;
   --jaca:#6A4DB6; --soft-jaca:#ECE7F7;
-  --sun:#B97A0C; --soft-sun:#FBF0D6; --sun-line:#E6C27A;
+  --sun:#8F5D00; --soft-sun:#FBF0D6; --sun-line:#E6C27A;
   --wa:#187A42; --danger:#B3402E;
   --ink-soft:#3C4A41; --chip:#EAF0E7; --coral:#9A3F31; --soft-coral:#FBE6E1; --mint:#1F6B58; --soft-mint:#D8F0E5;
   --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
@@ -263,7 +263,7 @@ textarea{min-height:90px;resize:vertical}
 .ticket .t-side{border-left:2px dashed var(--sun-line);padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:120px}
 .ticket .code{font-family:var(--f-mono);font-weight:700;font-size:1.1rem;letter-spacing:.06em;color:var(--sun)}
 .ticket .t-biz{font-size:.82rem;font-weight:700;color:var(--muted);text-decoration:none}
-.ticket h3{font-size:1.05rem}
+.ticket h2{font-size:1.05rem}
 .ticket .small{font-size:.8rem;color:var(--muted)}
 .qr{background:#fff;padding:6px;border-radius:8px;line-height:0}
 .qr svg{width:120px;height:120px}
@@ -414,8 +414,7 @@ footer a{color:var(--muted)}
 </style>
 
 <div class="demo" id="demoBar" hidden><div class="wrap">Versión de prueba: todos los negocios, teléfonos y cupones son ejemplos.</div></div>
-<a class="skip" href="#inicio" onclick="event.preventDefault();document.getElementById('app').focus()">Saltar al contenido</a>
-<header class="top"><div class="wrap">
+<header class="top"><a class="skip" href="#app" onclick="event.preventDefault();document.getElementById('app').focus()">Saltar al contenido</a><div class="wrap">
   <a class="logo" href="#inicio" aria-label="ZonaQro, inicio"><img class="li" src="icon-128.png" alt="" width="26" height="30">Zona<b>Qro</b></a>
   <label class="zsel" title="Elige tu zona para ver primero sus negocios, promos y eventos"><span class="zlbl">Mi zona</span><select id="miZona" aria-label="Mi zona: elige tu zona para ver sus negocios, promos y eventos"></select></label>
   <nav class="main" aria-label="Principal">
@@ -601,6 +600,10 @@ async function sb(path, o = {}){
     return d;
   } finally { clearTimeout(to); }
 }
+function vErrorRed(){ return `<section><div class="empty" role="alert"><h1 style="font-size:1.3rem;color:var(--ink)">No pudimos cargar la información</h1><p style="margin:8px 0 14px">Parece que hay un problema con tu conexión. Revisa que tengas internet e intenta otra vez.</p><button type="button" class="btn" data-reintentar>Reintentar</button></div></section>`; }
+function reintentarCarga(){ if(DATA.cargando) return; DATA.cargando = true; DATA.error = false; render(); cargarPublico(); }
+document.addEventListener("click", e => { if(e.target.closest("[data-reintentar]")) reintentarCarga(); });
+window.addEventListener("online", () => { if(DATA.error) reintentarCarga(); });
 async function cargarPublico(){
   try{
     const [n, ev, rs] = await Promise.all([
@@ -609,16 +612,17 @@ async function cargarPublico(){
       sb("/rest/v1/eventos?estado=eq.aprobado&select=id,titulo,tipo,zona,lugar,fecha,fecha_fin,hora,precio,organizador,whatsapp,destacado,descripcion,fuente&order=fecha", {auth:false}).catch(() => sb("/rest/v1/eventos?estado=eq.aprobado&select=id,titulo,tipo,zona,lugar,fecha,hora,precio,organizador,whatsapp,destacado,descripcion,fuente&order=fecha", {auth:false})).catch(() => sb("/rest/v1/eventos?estado=eq.aprobado&select=id,titulo,tipo,zona,lugar,fecha,hora,precio,organizador,whatsapp,destacado,descripcion&order=fecha", {auth:false})),
       sb("/rest/v1/resenas?estado=eq.aprobado&select=id,negocio_id,nombre,estrellas,texto,respuesta,created_at&order=created_at.desc", {auth:false}).catch(() => [])
     ]);
-    SB.ok = true;
+    SB.ok = true; DATA.error = false;
     DATA.live = PROD || n.length > 0; // en el sitio real solo se muestran datos reales, aunque aún no haya ninguno
     DATA.negocios = n; DATA.eventos = ev; DATA.resenas = rs;
-  }catch(err){ SB.ok = false; DATA.live = PROD; }
+  }catch(err){ SB.ok = false; DATA.live = PROD; DATA.error = PROD; }
   DATA.cargando = false;
   const bar = document.getElementById("demoBar"); if(bar) bar.hidden = PROD || DATA.live;
   render();
 }
 function enviar(tabla, fila, local, vista, box){
   const btn = document.querySelector("form.reg button[type=submit]");
+  if(!SB.ok && PROD){ box.hidden = false; box.innerHTML = 'No pudimos conectar para enviar tu solicitud. Revisa tu conexión e intenta de nuevo; no se guardó nada todavía.'; reintentarCarga(); return; }
   if(!SB.ok){ local(); app.innerHTML = vista(true); window.scrollTo(0,0); return; }
   if(btn) btn.disabled = true;
   const post = f => sb("/rest/v1/" + tabla, {method:"POST", body:Object.assign({}, f, {estado:"pendiente"}), prefer:"return=minimal", auth:false});
@@ -1437,7 +1441,7 @@ function boleto(b, c, conLink = true){
   return `<div class="ticket">
     <div class="t-main">
       ${conLink ? `<a class="t-biz" href="#n-${b.id}">${esc(nombreTarjeta(b.nombre))} · ${esc(b.zonas[0])}</a>` : ""}
-      <h3>${esc(c.titulo)}</h3>
+      <h2>${esc(c.titulo)}</h2>
       <p class="small">${esc(c.detalle)}</p>
       <p class="small">Vigente hasta el ${esc(c.vigencia)}</p>
       <button type="button" class="btn sm ghost" data-compartir="p:${esc(b.id)}:${esc(c.codigo)}" style="align-self:flex-start;margin-top:6px">Compartir</button>
@@ -1509,7 +1513,7 @@ function vNegocio(id){
         <div class="panel">${galeria}<p>${esc(b.descripcion)}</p><dl class="info">${info}</dl></div>
         ${catalogo}${cupones}${b.referencia ? "" : panelOpiniones(b)}
       </div>
-      <aside class="panel">
+      <div class="panel">
         <h3>${b.referencia ? "Sobre este lugar" : "Contacto directo"}</h3>
         ${b.referencia ? "" : `<a class="btn wa" href="${waLink(b)}" target="_blank" rel="noopener" data-wa="${b.id}">Escribir por WhatsApp</a>`}
         ${botonesExtra(b)}${botonSitio(b)}
@@ -1518,7 +1522,7 @@ function vNegocio(id){
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="phone">${telFmt(b.whatsapp)}</span><button class="btn sm ghost" data-copy="${b.whatsapp}">Copiar</button></div>`}
         ${estadoFicha(b)}
         ${b.tipo !== "local" ? '<p class="muted" style="font-size:.82rem">Por seguridad, ZonaQro no publica la dirección de negocios sin local.</p>' : ""}
-      </aside>
+      </div>
     </div>
     <div class="mimx">
       <div><h3>¿Eres el dueño de ${esc(b.nombre)}?</h3><p class="muted">Lleva tu ficha a una página propia con tu dominio, hecha por mimx.</p></div>
@@ -2940,6 +2944,7 @@ function render(){
   else if(h === "terminos") html = vTerminos();
   else if(h === "negocios") html = vParaNegocios();
   else { html = vInicio(); nav = "inicio"; }
+  if(DATA.error && !DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos"].includes(nav)) html = vErrorRed();
   if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
   app.innerHTML = html;
   if(h.startsWith("editar-")) try{ avanceEd(); }catch(err){}
