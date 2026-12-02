@@ -817,3 +817,59 @@ drop trigger if exists limitar_reclamos_t on public.reclamos;
 create trigger limitar_reclamos_t before insert on public.reclamos for each row execute function public.limitar_reclamos();
 -- DESHACER:  drop table public.reclamos;   (borra los reclamos; las fichas ya verificadas se quedan verificadas)
 --            drop function public.limitar_reclamos();
+
+-- ===== 35. Correo con consentimiento (opcional; solo lo ve la administradora) =====
+-- El registro y "Reclamar ficha" ofrecen un correo OPCIONAL y una casilla (desmarcada) para recibir novedades y resultados.
+-- El correo NO vive en negocios ni en reclamos: va en su propia tabla, con RLS solo para la administradora. Así no sale en ninguna consulta
+-- pública, ni en select=*, ni en las páginas /n/*, ni en el sitemap. El público solo puede llamar a registrar_correo() y no lee nada.
+-- Cómo se protege: formato válido, un correo guardado solo si hay un envío reciente (10 min) con ese WhatsApp en negocios o reclamos,
+-- y límites: 3 por WhatsApp al día, 5 por correo al día y 60 por hora en total. La fecha de consentimiento la pone el servidor.
+-- Si no corres esta sección, el sitio NO muestra el campo de correo (lo comprueba al cargar) y el admin avisa que falta.
+-- ENSAYO (no deja nada): ejecuta  BEGIN;  esta sección completa  y al final  ROLLBACK;
+-- RESPALDO: no cambia nada existente (solo agrega una tabla y una función); no hace falta respaldo previo.
+create table if not exists public.correos (
+  id                 uuid primary key default gen_random_uuid(),
+  correo             text not null check (char_length(correo) between 6 and 120 and correo = lower(correo) and correo ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  whatsapp           text not null check (whatsapp ~ '^[0-9]{10}$'),
+  origen             text not null check (origen in ('registro','reclamo')),
+  ref                text not null default '' check (char_length(ref) <= 80),
+  consentimiento     boolean not null default false,
+  consentimiento_at  timestamptz,
+  baja_at            timestamptz,
+  created_at         timestamptz not null default now(),
+  unique (correo, whatsapp),
+  check (consentimiento = (consentimiento_at is not null))
+);
+create index if not exists correos_consent_idx on public.correos (consentimiento, created_at desc);
+alter table public.correos enable row level security;
+revoke all on public.correos from public, anon;
+drop policy if exists "admin correos" on public.correos;
+create policy "admin correos" on public.correos
+  for all to authenticated using (public.es_admin()) with check (public.es_admin());
+-- Sonda: con correo vacío no guarda nada y responde (así el sitio sabe que esta sección ya se corrió).
+create or replace function public.registrar_correo(p_origen text, p_whatsapp text, p_correo text, p_consiente boolean, p_ref text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare v_c text := lower(btrim(coalesce(p_correo, ''))); v_ok boolean := coalesce(p_consiente, false);
+begin
+  if v_c = '' then return; end if;
+  if p_origen not in ('registro','reclamo') or coalesce(p_whatsapp, '') !~ '^[0-9]{10}$'
+     or char_length(v_c) not between 6 and 120 or v_c !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'Correo no válido'; end if;
+  if not exists (select 1 from (select whatsapp, created_at from public.negocios where p_origen = 'registro'
+                                union all select whatsapp, created_at from public.reclamos where p_origen = 'reclamo') e
+                 where e.whatsapp = p_whatsapp and e.created_at > now() - interval '10 minutes') then
+    return; end if;   -- sin un envío reciente con ese WhatsApp no se guarda (y no se avisa, para no revelar nada)
+  if (select count(*) from public.correos where whatsapp = p_whatsapp and created_at > now() - interval '1 day') >= 3
+     or (select count(*) from public.correos where correo = v_c and created_at > now() - interval '1 day') >= 5 then
+    raise exception 'Demasiados envíos con este correo o WhatsApp.'; end if;
+  if (select count(*) from public.correos where created_at > now() - interval '1 hour') >= 60 then
+    raise exception 'Hay muchos envíos en este momento. Intenta de nuevo en un rato.'; end if;
+  insert into public.correos (correo, whatsapp, origen, ref, consentimiento, consentimiento_at)
+  values (v_c, p_whatsapp, p_origen, left(coalesce(p_ref, ''), 80), v_ok, case when v_ok then now() end)
+  on conflict (correo, whatsapp) do update
+    set consentimiento = excluded.consentimiento, consentimiento_at = excluded.consentimiento_at,
+        baja_at = case when excluded.consentimiento then null else public.correos.baja_at end;  -- volver a aceptar quita la baja; no aceptar la conserva
+end $$;
+revoke all on function public.registrar_correo(text, text, text, boolean, text) from public;
+grant execute on function public.registrar_correo(text, text, text, boolean, text) to anon, authenticated;
+-- DESHACER:  drop function public.registrar_correo(text, text, text, boolean, text);  drop table public.correos;   (borra los correos guardados: expórtalos antes)
