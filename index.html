@@ -1749,7 +1749,7 @@ function vRegistrar(enviado, adm){
       <label class="fld" for="r-nombre">Nombre del negocio<input id="r-nombre" type="text" required></label>
       <div class="two">
         <label class="fld" for="r-cat">Categoría<select id="r-cat">${CATEGORIAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join("")}</select></label>
-        <label class="fld" for="r-wa">WhatsApp (10 dígitos)<input id="r-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567" required></label>
+        <label class="fld" for="r-wa">WhatsApp del negocio (10 dígitos; se muestra público para que te escriban)<input id="r-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567" required></label>
       </div>
       <fieldset><legend id="lg-zonas">Zona</legend>
         ${zonasChecks()}
@@ -1789,7 +1789,7 @@ function vRegistrar(enviado, adm){
         </div>
       </fieldset>
       <label class="fld" for="r-mail">Correo (opcional, no se publica)<input id="r-mail" type="email" inputmode="email" autocomplete="email" placeholder="tunegocio@correo.com"></label>${campoNovedades("r")}`}
-      ${adm ? "" : `<input type="text" id="fx-r9k3" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0"><label class="opt"><input type="checkbox" id="r-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>`}
+      ${adm ? "" : `<input type="text" id="fx-r9k3" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0"><label class="opt"><input type="checkbox" id="r-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>`}
       <div id="r-err" class="notice err" hidden></div>
       <div><button class="btn" type="submit">${adm ? "Publicar negocio" : "Enviar solicitud"}</button></div>
     </form>
@@ -2575,13 +2575,13 @@ function vParaNegocios(){
       <p class="muted" style="max-width:60ch">Solo necesitamos estos datos. Revisamos tu solicitud y te escribimos por WhatsApp para completar tu horario y tus fotos.</p>
       <form class="reg" id="fRapido" novalidate>
         <label class="fld" for="q-nombre">Nombre del negocio<input id="q-nombre" type="text" maxlength="80" autocomplete="organization"></label>
-        <label class="fld" for="q-wa">WhatsApp (10 dígitos)<input id="q-wa" type="tel" inputmode="numeric" autocomplete="tel" placeholder="4421234567"></label>
+        <label class="fld" for="q-wa">WhatsApp del negocio (10 dígitos; se muestra público para que te escriban)<input id="q-wa" type="tel" inputmode="numeric" autocomplete="tel" placeholder="4421234567"></label>
         <label class="fld" for="q-zona">Zona<select id="q-zona"><option value="">Elige tu zona</option>${opZona}</select></label>
         <label class="fld" for="q-cat">Categoría<select id="q-cat"><option value="">Elige una categoría</option>${CATEGORIAS.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join("")}</select></label>
         <label class="fld" for="q-tipo">¿Cómo atiendes?<select id="q-tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${esc(t.nombre)}</option>`).join("")}</select></label>
         ${campoCorreo("q")}
         <input type="text" id="fx-q7m1" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
-        <label class="opt"><input type="checkbox" id="q-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>
+        <label class="opt"><input type="checkbox" id="q-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>
         <div id="q-err" class="notice err" role="alert" hidden></div>
         <div><button class="btn" type="submit">Enviar mi registro</button></div>
       </form>
@@ -2799,12 +2799,12 @@ function vRegEvento(enviado){
         <label class="fld" for="e-precio">Precio<input id="e-precio" type="text" placeholder="Entrada libre, $150, etc."></label>
         <label class="fld" for="e-org">Quién lo organiza<input id="e-org" type="text"></label>
       </div>
-      <label class="fld" for="e-wa">WhatsApp de contacto (10 dígitos)<input id="e-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567"></label>
+      <label class="fld" for="e-wa">WhatsApp de contacto (10 dígitos; se muestra público en el evento)<input id="e-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567"></label>
       <label class="fld" for="e-web">Página o enlace del evento <small>(opcional: boletos, Instagram, Facebook o sitio web)</small><input id="e-web" type="url" inputmode="url" autocomplete="url" maxlength="200" placeholder="https://"></label>
       <label class="fld" for="e-desc">Descripción<textarea id="e-desc" maxlength="280" placeholder="Qué habrá, para quién es y qué hay que llevar."></textarea></label>
       <label class="opt"><input type="checkbox" id="e-mimx"><span>Quiero tener mi propia página para vender boletos o promocionar mis eventos. <small>Opcional: mimx te contacta por WhatsApp.</small></span></label>
       <input type="text" id="fx-e4m8" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
-      <label class="opt"><input type="checkbox" id="e-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>
+      <label class="opt"><input type="checkbox" id="e-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>
       <div id="e-err" class="notice err" hidden></div>
       <div><button class="btn" type="submit">Enviar evento</button></div>
     </form>
