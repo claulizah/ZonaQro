@@ -94,6 +94,24 @@ async function casos(browser, nombre, vp){
     const despues = await q.evaluate(() => getComputedStyle(document.querySelector("footer")).visibility);
     ok(antes === "hidden" && despues === "visible", "si la carga se cuelga, el pie está oculto al inicio y vuelve a verse a los 4 s (" + antes + " → " + despues + ")");
     await c4.close(); }
+  // Portada: el texto principal se pinta sin esperar los datos; después llegan las secciones y el diseño no salta
+  { const c5 = await browser.newContext({ viewport: vp }), q = await c5.newPage();
+    const json = b => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+    await q.route("https://zonaqro.com/**", r => r.fulfill(r.request().url().includes("/rest/") ? json([]) : { status: 200, contentType: "text/html", body: html }));
+    await q.route("https://fonts.*/**", r => r.fulfill({ status: 200, body: "" }));
+    await q.route("**/rest/v1/**", r => r.fulfill(json([])));
+    await q.route("**/rest/v1/negocios*", async r => { await new Promise(f => setTimeout(f, 1500)); r.fulfill(json(NEGS)); });
+    await q.route("**/rpc/**", r => r.fulfill({ status: 200, body: "null" }));
+    await q.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => { for(const e of l.getEntries()) if(!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+    await q.goto("https://zonaqro.com/#inicio"); await q.waitForTimeout(500);
+    const antes = await q.evaluate(() => ({ h1: !!document.querySelector("#app h1"), lead: !!document.querySelector("#app .lead"), form: !!document.querySelector("#app #fBuscar"), cargando: /Cargando/.test(document.getElementById("app").innerText), fichas: document.querySelectorAll('#app a[href^="#n-"]').length }));
+    ok(antes.h1 && antes.lead && antes.form, "portada: título, texto y buscador aparecen antes de que lleguen los datos");
+    ok(antes.cargando && antes.fichas === 0, "mientras llegan los datos se avisa 'Cargando…' y no se muestran negocios de ejemplo");
+    await q.waitForSelector('#app a[href^="#n-"]', { timeout: 6000 }); await q.waitForTimeout(400);
+    const desp = await q.evaluate(() => ({ h1: document.querySelectorAll("#app h1").length, cls: window.__cls, cargando: /Cargando/.test(document.getElementById("app").innerText) }));
+    ok(desp.h1 === 1 && !desp.cargando, "al llegar los datos la portada se completa (un solo título, sin 'Cargando…')");
+    ok(desp.cls < 0.1, "la portada no salta el diseño al completarse (CLS " + desp.cls.toFixed(3) + " < 0.1)");
+    await c5.close(); }
 }
 (async () => {
   const browser = await chromium.launch();
