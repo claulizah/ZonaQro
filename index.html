@@ -1088,7 +1088,7 @@ const FOTO_BASE = SB_URL + "/storage/v1/object/public/fotos/";
 const fotosDe = b => (Array.isArray(b.fotos) ? b.fotos : []).filter(u => typeof u === "string" && u.startsWith(FOTO_BASE) && !/[\s"'<>]/.test(u)).slice(0, 3);
 function avatarHtml(b){
   const f = fotosDe(b)[0];
-  return f ? `<img class="avatar" src="${esc(f)}" alt="Logo o foto de ${esc(b.nombre)}" loading="lazy">` : `<div class="avatar" style="background:${color(b.id)}">${esc(iniciales(b.nombre))}</div>`;
+  return f ? `<img class="avatar" src="${esc(f)}" alt="Logo o foto de ${esc(b.nombre)}" loading="lazy" decoding="async" fetchpriority="low">` : `<div class="avatar" style="background:${color(b.id)}">${esc(iniciales(b.nombre))}</div>`;
 }
 
 const RES_DEMO = [
@@ -1297,6 +1297,19 @@ function bloquesPortada(fav){
   if(abiertos.length) b.push(bloque("Abierto ahora", '<a href="#directorio" data-ahora-go>' + (abiertos.length > FILAS_BLOQUE ? "Ver los " + abiertos.length : "Ver todos") + '</a>', abiertos.slice(0, FILAS_BLOQUE).map(x => negMini(x, cierraHoy(x))).join("")));
   return {html:b.length ? `<div class="tres-bloques">${b.join("")}</div>` : "", finde:new Set(finde.slice(0, FILAS_BLOQUE))};
 }
+/* Texto de la portada: no depende de los datos, así se pinta de inmediato (LCP) mientras llegan los negocios */
+function heroTexto(){
+  return `<div>
+      <p class="eyebrow">Querétaro</p>
+      <h1>Encuentra negocios, servicios y promos en tu misma zona.</h1>
+      <p class="lead">Plomeros, comida a domicilio y emprendedores de Querétaro, y seguimos sumando zonas. Escríbeles directo por WhatsApp, sin intermediarios.</p>
+      <p class="muted" style="font-weight:600">Contacto directo · Sin comisiones · La palomita marca los verificados</p>
+      <form class="search" id="fBuscar" role="search">
+        <input id="q" type="search" placeholder="Ej. plomero, pasteles…" aria-label="¿Qué necesitas hoy? Buscar negocios">
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+    </div>`;
+}
 function vInicio(){
   const fav = favoritos();
   const promos = ordenar(negocios().filter(b => (b.promocionado || fav.has(b.id)) && enZona(b)), fav).slice(0,6);
@@ -1313,16 +1326,7 @@ function vInicio(){
   proxEv = proxEv.filter(e => !tres.finde.has(e)); // lo que ya sale en "Este finde" no se repite en "Qué hacer"
   return `
   <section class="hero">
-    <div>
-      <p class="eyebrow">Querétaro</p>
-      <h1>Encuentra negocios, servicios y promos en tu misma zona.</h1>
-      <p class="lead">Plomeros, comida a domicilio y emprendedores de Querétaro, y seguimos sumando zonas. Escríbeles directo por WhatsApp, sin intermediarios.</p>
-      <p class="muted" style="font-weight:600">Contacto directo · Sin comisiones · La palomita marca los verificados</p>
-      <form class="search" id="fBuscar" role="search">
-        <input id="q" type="search" placeholder="Ej. plomero, pasteles…" aria-label="¿Qué necesitas hoy? Buscar negocios">
-        <button class="btn" type="submit">Buscar</button>
-      </form>
-    </div>
+    ${heroTexto()}
     ${sinNada ? `<div class="zones-board" aria-label="Estamos armando ZonaQro"><p class="eyebrow">Muy pronto</p><p style="margin:6px 0 12px">Estamos sumando los primeros negocios de tu zona. ¿Tienes uno? Sé de los primeros en aparecer, gratis.</p><a class="btn sm" href="#registrar">Registra tu negocio</a> <a class="btn sm ghost" href="#publicar-evento">Publica un evento</a></div>` : `<div class="zones-board" aria-label="Zonas">
       <p class="eyebrow">Explora por zona</p>
       ${zonasVisibles().map(z => `<a class="zone-row" href="#directorio" data-zona="${z}"><strong>${z}</strong><span class="zinfo"><span>${textoZona(z)}</span>${cuponesVisibles() && cuponesZona(z) ? `<span class="badge b-cupon">${cuponesZona(z)} ${cuponesZona(z) === 1 ? "cupón" : "cupones"}</span>` : ""}</span></a>`).join("")}
@@ -3036,7 +3040,8 @@ function render(){
   else if(h === "negocios") html = vParaNegocios();
   else { html = vInicio(); nav = "inicio"; }
   if(DATA.error && !DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos"].includes(nav)) html = vErrorRed();
-  if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
+  if(DATA.cargando && nav === "inicio") html = `<section class="hero">${heroTexto()}<div class="zones-board" role="status"><p class="eyebrow">Explora por zona</p><p class="muted">Cargando…</p></div></section>`;
+  else if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
   app.innerHTML = html;
   if(h.startsWith("editar-")) try{ avanceEd(); }catch(err){}
   try{
