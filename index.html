@@ -2304,8 +2304,8 @@ function vAdminLive(tab){
       ${s.email ? `<p class="meta">Correo: ${esc(s.email)}</p>` : ""}
       ${fo.length ? `<div class="thumbs">${fo.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" style="width:92px;height:70px;object-fit:cover;border-radius:10px"></a>`).join("")}</div>` : ""}`;
   };
-  if(tab === "solicitudes") cuerpo = pn.length ? pn.map(s => `<div class="req">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(s.nombre)}</h3><span class="meta">${TIPOS[s.tipo].nombre} · ${esc(catNombre(s.categoria))}</span></div>
+  if(tab === "solicitudes") cuerpo = pn.length ? loteBarra("negocios", pn.length) + pn.map(s => `<div class="req">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center">${loteCk("negocios", s.id, s.nombre)}<h3>${esc(s.nombre)}</h3></label><span class="meta">${TIPOS[s.tipo].nombre} · ${esc(catNombre(s.categoria))}</span></div>
       <p class="muted">${esc(s.descripcion) || "Sin descripción"}</p>
       <p class="meta">Zonas: ${esc((s.zonas || []).join(", "))} · WhatsApp: ${telFmt(esc(s.whatsapp))}</p>
       ${datosAdmin(s)}
@@ -2351,8 +2351,8 @@ function vAdminLive(tab){
         <label class="fld" for="resp-${esc(r.id)}">Respuesta del negocio (pública)<textarea id="resp-${esc(r.id)}" maxlength="300">${esc(r.respuesta)}</textarea></label>
         <div class="req-actions">${btn("respuesta","resenas",r.id,"","Guardar respuesta","ghost")}${r.reportada ? btn("mantener","resenas",r.id,"","Mantener (quitar reporte)","ghost") : ""}${btn("ocultar","resenas",r.id,"","Ocultar","danger")}</div></div>`).join("") : '<div class="empty">Todavía no hay opiniones publicadas.</div>');
   }
-  if(tab === "eventos") cuerpo = pe.length ? pe.map(s => `<div class="req">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(s.titulo)}</h3><span class="meta">${TIPOS_EV[s.tipo]} · ${esc(s.zona)}</span></div>
+  if(tab === "eventos") cuerpo = pe.length ? loteBarra("eventos", pe.length) + pe.map(s => `<div class="req">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center">${loteCk("eventos", s.id, s.titulo)}<h3>${esc(s.titulo)}</h3></label><span class="meta">${TIPOS_EV[s.tipo]} · ${esc(s.zona)}</span></div>
       ${s.mimx ? '<div class="badges"><span class="badge b-promo">Interesado en página mimx</span></div>' : ""}
       <p class="muted">${esc(s.descripcion) || "Sin descripción"}</p>
       <p class="meta">${esc(s.fecha)} · ${esc(s.hora)} · ${esc(s.lugar)} · ${esc(s.precio)} · WhatsApp ${telFmt(esc(s.whatsapp))}</p>
@@ -2968,6 +2968,35 @@ document.addEventListener("click", async e => {
     if(!r || !r.length) throw new Error("el cambio no se aplicó (revisa que entraste como administradora)");
     toast("Listo"); await cargarAdmin(); cargarPublico();
   }catch(err){ toast("No se pudo: " + err.message); t.disabled = false; }
+});
+
+/* ===== Aprobación en lote (solo aprobar; rechazar pide motivo y se hace una por una) ===== */
+const loteCk = (tabla, id, nombre) => `<input type="checkbox" class="lote-ck" data-lote="${tabla}:${esc(id)}" aria-label="Marcar ${esc(nombre)}">`;
+const loteBarra = (tabla, n) => n < 2 ? "" : `<div class="notice" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lote-todas" data-lote-tabla="${tabla}"> Seleccionar todas (${n})</label><span id="lote-cuenta" role="status"></span><button type="button" class="btn sm" data-lote-ap="${tabla}" disabled>Aprobar seleccionadas</button></div>`;
+const loteMarcadas = () => [...document.querySelectorAll(".lote-ck:checked")];
+function loteCuenta(){
+  const n = loteMarcadas().length, c = document.getElementById("lote-cuenta"), b = document.querySelector("[data-lote-ap]");
+  if(c) c.textContent = n ? n + (n === 1 ? " marcada" : " marcadas") : ""; if(b) b.disabled = !n;
+}
+document.addEventListener("change", e => {
+  if(e.target.id === "lote-todas"){ document.querySelectorAll(".lote-ck").forEach(c => { c.checked = e.target.checked; }); loteCuenta(); }
+  else if(e.target.classList && e.target.classList.contains("lote-ck")){ const t = document.getElementById("lote-todas"); if(t) t.checked = !document.querySelector(".lote-ck:not(:checked)"); loteCuenta(); }
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-lote-ap]"); if(!b) return;
+  const tabla = b.dataset.loteAp, ids = loteMarcadas().map(c => c.dataset.lote.split(":")).filter(x => x[0] === tabla).map(x => x[1]);
+  if(!ids.length) return;
+  const A = estado.admin, lista = tabla === "negocios" ? A.neg : A.ev, nom = id => { const x = lista.find(y => y.id === id) || {}; return x.nombre || x.titulo || id; };
+  if(!confirm("Se van a PUBLICAR " + ids.length + " de inmediato:\n\n" + ids.slice(0, 12).map(id => "• " + nom(id)).join("\n") + (ids.length > 12 ? "\n• … y " + (ids.length - 12) + " más" : "") + "\n\n¿Aprobar todas?")) return;
+  b.disabled = true; let bien = 0; const mal = [];
+  for(const id of ids){ // una por una: si una falla, las demás siguen; solo toca las que siguen pendientes
+    try{
+      const r = await sb("/rest/v1/" + tabla + "?id=eq." + encodeURIComponent(id) + "&estado=eq.pendiente", {method:"PATCH", body:tabla === "negocios" ? {estado:"aprobado", alta:hoyISO()} : {estado:"aprobado"}, prefer:"return=representation"});
+      if(!r || !r.length) throw new Error("ya no estaba pendiente"); bien++;
+    }catch(err){ mal.push(nom(id) + " (" + err.message + ")"); }
+  }
+  toast(bien + (bien === 1 ? " aprobada" : " aprobadas") + (mal.length ? " · " + mal.length + " con error: " + mal.slice(0, 3).join("; ") : ""));
+  await cargarAdmin(); cargarPublico();
 });
 
 /* Publica una sugerencia como evento aprobado (una por una o en lote) */
