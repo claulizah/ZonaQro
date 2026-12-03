@@ -69,8 +69,31 @@ async function casos(browser, nombre, vp){
     await q.goto("https://zonaqro.com/" + h); await q.waitForTimeout(1500);
     const cls = await q.evaluate(() => window.__cls);
     ok(cls < 0.1, "abrir " + h + " en frío no salta el diseño (CLS " + cls.toFixed(3) + " < 0.1)");
+    ok(await q.evaluate(() => getComputedStyle(document.querySelector("footer")).visibility === "visible"), "al terminar de cargar, el pie de página se ve (" + h + ")");
     await c2.close();
   }
+  // Página corta (Promos vacío): el pie queda pegado al contenido, sin hueco enorme
+  { const c3 = await browser.newContext({ viewport: vp }), q = await c3.newPage();
+    const json = b => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+    await q.route("https://zonaqro.com/**", r => r.fulfill(r.request().url().includes("/rest/") ? json([]) : { status: 200, contentType: "text/html", body: html }));
+    await q.route("https://fonts.*/**", r => r.fulfill({ status: 200, body: "" }));
+    await q.route("**/rest/v1/**", r => r.fulfill(json([])));
+    await q.route("**/rpc/**", r => r.fulfill({ status: 200, body: "null" }));
+    await q.goto("https://zonaqro.com/#cupones"); await q.waitForTimeout(1200);
+    const hueco = await q.evaluate(() => { const a = document.getElementById("app"), u = a.lastElementChild; return Math.round(a.getBoundingClientRect().bottom - u.getBoundingClientRect().bottom); });
+    ok(hueco <= 80, "página corta (Promos vacío): el pie queda pegado al contenido, sin hueco (" + hueco + " px ≤ 80)");
+    await c3.close(); }
+  // Si la carga de datos se cuelga, el pie vuelve a verse solo (a los 4 s)
+  { const c4 = await browser.newContext({ viewport: vp }), q = await c4.newPage();
+    await q.route("https://zonaqro.com/**", r => r.request().url().includes("/rest/") ? new Promise(() => {}) : r.fulfill({ status: 200, contentType: "text/html", body: html }));
+    await q.route("https://fonts.*/**", r => r.fulfill({ status: 200, body: "" }));
+    await q.route("**/rest/v1/**", () => new Promise(() => {}));
+    await q.goto("https://zonaqro.com/#privacidad"); await q.waitForTimeout(500);
+    const antes = await q.evaluate(() => getComputedStyle(document.querySelector("footer")).visibility);
+    await q.waitForTimeout(4200);
+    const despues = await q.evaluate(() => getComputedStyle(document.querySelector("footer")).visibility);
+    ok(antes === "hidden" && despues === "visible", "si la carga se cuelga, el pie está oculto al inicio y vuelve a verse a los 4 s (" + antes + " → " + despues + ")");
+    await c4.close(); }
 }
 (async () => {
   const browser = await chromium.launch();

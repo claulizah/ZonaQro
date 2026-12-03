@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="cargando">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZonaQro · Negocios, eventos y cupones en Querétaro</title>
@@ -119,7 +119,7 @@ nav.main a.cta{background:var(--agave);color:var(--agave-ink)}
 }
 
 main{padding-block:28px 56px;display:flex;flex-direction:column;gap:44px}
-main#app{min-height:100vh} /* el pie de página arranca debajo de la pantalla: al llegar los datos no salta (CLS de la ficha) */
+html.cargando footer{visibility:hidden} /* el pie no se ve mientras llegan los datos: así no "salta" al crecer el contenido (CLS de la ficha) y las páginas cortas no dejan huecos */
 section{display:flex;flex-direction:column;gap:16px}
 .sec-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sec-head a{font-weight:600;color:var(--agave);text-decoration:none}
@@ -622,7 +622,7 @@ async function cargarPublico(){
   }catch(err){ SB.ok = false; DATA.live = PROD; DATA.error = PROD; }
   DATA.cargando = false;
   const bar = document.getElementById("demoBar"); if(bar) bar.hidden = PROD || DATA.live;
-  render();
+  render(); document.documentElement.classList.remove("cargando"); // el pie aparece cuando el contenido ya está pintado
 }
 function enviar(tabla, fila, local, vista, box){
   const btn = document.querySelector("form.reg button[type=submit]");
@@ -3353,5 +3353,6 @@ try{ const zq = zonaValida(new URLSearchParams(location.search).get("zona")); if
 if(!ZONAS.includes(estado.f.zona) && !String(estado.f.zona || "").startsWith(MP)) estado.f.zona = "";
 render();
 cargarPublico();
+setTimeout(() => document.documentElement.classList.remove("cargando"), 4000); // por si la carga se alarga: el pie siempre vuelve a verse
 cargarSinonimos();
 </script>
