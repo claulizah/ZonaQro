@@ -88,6 +88,7 @@ Las listas no publican teléfonos. Prueba: `node tests/seo.js` (no toca Supabase
 3. Para correr una sola sección: pega solo ese bloque en SQL Editor. Para ensayar sin dejar nada: `BEGIN;` + bloque + `ROLLBACK;`.
 4. Antes de producción el archivo completo se corre **dos veces** en un Postgres local (roles `anon` y `authenticated`, y los esquemas `auth` y `storage` simulados) y debe terminar sin error las dos veces.
 5. Cada PR dice si lleva SQL y lo marca **"para ejecutar a mano"**: el SQL lo corre la administradora, nunca el CI.
+6. **"Ejecutada" se comprueba, no se recuerda**: después de correr cualquier sección, corre `docs/verificar-sql.sql` (sección 11) y confirma `true`. Toda sección nueva de `supabase.sql` trae su fila en esa consulta (`tests/sql.js` lo exige).
 
 Secciones que **tocan datos existentes** (más cuidado y respaldo antes): **27** (renombra ids de negocios; deja copia en `respaldo_ids_27`). Las demás solo agregan columnas, tablas, funciones o políticas.
 
@@ -105,6 +106,7 @@ Secciones que **tocan datos existentes** (más cuidado y respaldo antes): **27**
 - El sitio se publica con **GitHub Pages desde `main`** (dominio en `CNAME`). No hay paso de build.
 - Workflow **Actualizar páginas para Google** (`paginas.yml`): corre cada día y a mano (Actions → el workflow → Run workflow). Lee solo datos públicos de Supabase y hace commit de `n/ z/ c/ eventos/ sitemap.xml robots.txt`.
 - Antes de mezclar un PR: suites en verde, `main` actualizado dentro de la rama y, si lleva SQL, el SQL ya corrido o el sitio degradando bien sin él.
+- **En cada despliegue** (y después de correr SQL): corre `docs/verificar-sql.sql` en Supabase y anota qué secciones salen `false`; solo se acepta un `false` en algo que el PR dice explícitamente que aún no se corre (sección 11).
 
 ### 5. Pruebas
 ```bash
@@ -139,6 +141,7 @@ Marca cada punto; un "no" en los cuatro primeros es **no-go**.
 
 - [ ] **Suites**: las 11+ suites pasan en `main` (último run de *Pruebas* en verde).
 - [ ] **SQL idempotente**: `supabase.sql` completo corrido dos veces en Postgres local, sin error; las secciones nuevas ya corridas en Supabase o el sitio degrada bien sin ellas.
+- [ ] **SQL realmente aplicado** (puntos 1 a 4 son no-go si fallan): `docs/verificar-sql.sql` corrido en Supabase **hoy** y la fila `TODAS` en `true`; cualquier `false` está justificado por escrito (sección 11). Guarda la captura de la fecha.
 - [ ] **Respaldo reciente**: CSV de las tablas con datos reales de menos de 24 horas (sección 2) y fecha del último respaldo automático anotada.
 - [ ] **Smoke test** (sección 9) hecho sobre producción, sin pasos fallidos.
 - [ ] **Plan de reversa**: sabes cuál fue el último commit bueno de `main`, qué PR revertir y qué SQL de DESHACER aplica (sección 3).
@@ -147,3 +150,15 @@ Marca cada punto; un "no" en los cuatro primeros es **no-go**.
 - [ ] **Textos de WhatsApp y de grupos** revisados por una persona (**por confirmar**); sin promesas ni precios.
 - [ ] **Congelamiento**: del 4 al 12 de dic solo correcciones en `main`; lo nuevo se queda en ramas sin mezclar.
 - [ ] **Fecha**: lanzamiento sábado 12 de dic (respaldo: sábado 19 de dic).
+
+### 11. Verificar qué SQL está aplicado de verdad (`docs/verificar-sql.sql`)
+Una sola consulta de **solo lectura**: devuelve una fila por sección de `supabase.sql` (1 a 35, y las partes 29a a 29e, más la 36) con `true`/`false`, y una fila final `TODAS`. No mira lo que "se recuerda haber corrido": revisa objetos reales (tablas, columnas, restricciones, funciones, triggers, políticas y permisos).
+
+1. Supabase → SQL Editor → New query → pega todo `docs/verificar-sql.sql` → Run.
+2. Lee la columna `aplicada`. Un `false` en una sección que debía estar corrida = córrela (con ensayo `BEGIN; … ROLLBACK;`) y vuelve a ejecutar la consulta hasta ver `true`.
+3. **Cuándo**: después de correr cualquier SQL, en cada despliegue y en el checklist go/no-go (sección 10).
+4. **Qué significa cada `false`**: la fila dice qué se comprobó (por ejemplo "29a: límites de envío = 3 triggers + `limitar_envios()` + regla de id"). Falla si falta cualquiera de esas piezas.
+5. **Falsos esperados**: la **36** (permisos de tabla) y las partes **29a, 29c y 29e** salen `false` hasta que las corras; la **29d** también, hasta que corra la 36. Anota la fecha en que dejaron de serlo.
+6. **Al agregar una sección** a `supabase.sql`, agrega su fila en la consulta. `tests/sql.js` falla si una sección no tiene fila.
+
+Esto prueba que las piezas existen; no prueba que el sitio las use bien. Después de la consulta, haz el smoke test (sección 9).
