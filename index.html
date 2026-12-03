@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="cargando">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZonaQro · Negocios, eventos y cupones en Querétaro</title>
@@ -17,9 +17,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"></noscript>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"ZonaQro","url":"https://zonaqro.com/","logo":"https://zonaqro.com/icon-512.png"},{"@type":"WebSite","name":"ZonaQro","url":"https://zonaqro.com/","inLanguage":"es-MX"}]}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <style>
 /* Layout: barra fija + contenedor de 1080px; portada con buscador, cuadrícula de fichas que baja a una columna en celular. Agave = acción, jacaranda = badges, sol = cupones. */
 :root{
@@ -118,6 +119,7 @@ nav.main a.cta{background:var(--agave);color:var(--agave-ink)}
 }
 
 main{padding-block:28px 56px;display:flex;flex-direction:column;gap:44px}
+html.cargando footer{visibility:hidden} /* el pie no se ve mientras llegan los datos: así no "salta" al crecer el contenido (CLS de la ficha) y las páginas cortas no dejan huecos */
 section{display:flex;flex-direction:column;gap:16px}
 .sec-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sec-head a{font-weight:600;color:var(--agave);text-decoration:none}
@@ -246,7 +248,8 @@ img.avatar{display:block;object-fit:cover;background:var(--chip)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1.5px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 12px;font-size:.88rem;font-weight:600;cursor:pointer;color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--agave);border-color:var(--agave);color:var(--agave-ink)}
-.chip small{font-weight:500;opacity:.8;font-variant-numeric:tabular-nums}
+.chip small{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"] small{color:inherit}
 .frow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 
 label.fld{display:flex;flex-direction:column;gap:4px;font-size:.84rem;font-weight:600;color:var(--muted)}
@@ -619,7 +622,7 @@ async function cargarPublico(){
   }catch(err){ SB.ok = false; DATA.live = PROD; DATA.error = PROD; }
   DATA.cargando = false;
   const bar = document.getElementById("demoBar"); if(bar) bar.hidden = PROD || DATA.live;
-  render();
+  render(); document.documentElement.classList.remove("cargando"); // el pie aparece cuando el contenido ya está pintado
 }
 function enviar(tabla, fila, local, vista, box){
   const btn = document.querySelector("form.reg button[type=submit]");
@@ -1085,7 +1088,7 @@ const FOTO_BASE = SB_URL + "/storage/v1/object/public/fotos/";
 const fotosDe = b => (Array.isArray(b.fotos) ? b.fotos : []).filter(u => typeof u === "string" && u.startsWith(FOTO_BASE) && !/[\s"'<>]/.test(u)).slice(0, 3);
 function avatarHtml(b){
   const f = fotosDe(b)[0];
-  return f ? `<img class="avatar" src="${esc(f)}" alt="Logo o foto de ${esc(b.nombre)}" loading="lazy">` : `<div class="avatar" style="background:${color(b.id)}">${esc(iniciales(b.nombre))}</div>`;
+  return f ? `<img class="avatar" src="${esc(f)}" alt="Logo o foto de ${esc(b.nombre)}" loading="lazy" decoding="async" fetchpriority="low">` : `<div class="avatar" style="background:${color(b.id)}">${esc(iniciales(b.nombre))}</div>`;
 }
 
 const RES_DEMO = [
@@ -1294,6 +1297,19 @@ function bloquesPortada(fav){
   if(abiertos.length) b.push(bloque("Abierto ahora", '<a href="#directorio" data-ahora-go>' + (abiertos.length > FILAS_BLOQUE ? "Ver los " + abiertos.length : "Ver todos") + '</a>', abiertos.slice(0, FILAS_BLOQUE).map(x => negMini(x, cierraHoy(x))).join("")));
   return {html:b.length ? `<div class="tres-bloques">${b.join("")}</div>` : "", finde:new Set(finde.slice(0, FILAS_BLOQUE))};
 }
+/* Texto de la portada: no depende de los datos, así se pinta de inmediato (LCP) mientras llegan los negocios */
+function heroTexto(){
+  return `<div>
+      <p class="eyebrow">Querétaro</p>
+      <h1>Encuentra negocios, servicios y promos en tu misma zona.</h1>
+      <p class="lead">Plomeros, comida a domicilio y emprendedores de Querétaro, y seguimos sumando zonas. Escríbeles directo por WhatsApp, sin intermediarios.</p>
+      <p class="muted" style="font-weight:600">Contacto directo · Sin comisiones · La palomita marca los verificados</p>
+      <form class="search" id="fBuscar" role="search">
+        <input id="q" type="search" placeholder="Ej. plomero, pasteles…" aria-label="¿Qué necesitas hoy? Buscar negocios">
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+    </div>`;
+}
 function vInicio(){
   const fav = favoritos();
   const promos = ordenar(negocios().filter(b => (b.promocionado || fav.has(b.id)) && enZona(b)), fav).slice(0,6);
@@ -1310,16 +1326,7 @@ function vInicio(){
   proxEv = proxEv.filter(e => !tres.finde.has(e)); // lo que ya sale en "Este finde" no se repite en "Qué hacer"
   return `
   <section class="hero">
-    <div>
-      <p class="eyebrow">Querétaro</p>
-      <h1>Encuentra negocios, servicios y promos en tu misma zona.</h1>
-      <p class="lead">Plomeros, comida a domicilio y emprendedores de Querétaro, y seguimos sumando zonas. Escríbeles directo por WhatsApp, sin intermediarios.</p>
-      <p class="muted" style="font-weight:600">Contacto directo · Sin comisiones · La palomita marca los verificados</p>
-      <form class="search" id="fBuscar" role="search">
-        <input id="q" type="search" placeholder="Ej. plomero, pasteles…" aria-label="¿Qué necesitas hoy? Buscar negocios">
-        <button class="btn" type="submit">Buscar</button>
-      </form>
-    </div>
+    ${heroTexto()}
     ${sinNada ? `<div class="zones-board" aria-label="Estamos armando ZonaQro"><p class="eyebrow">Muy pronto</p><p style="margin:6px 0 12px">Estamos sumando los primeros negocios de tu zona. ¿Tienes uno? Sé de los primeros en aparecer, gratis.</p><a class="btn sm" href="#registrar">Registra tu negocio</a> <a class="btn sm ghost" href="#publicar-evento">Publica un evento</a></div>` : `<div class="zones-board" aria-label="Zonas">
       <p class="eyebrow">Explora por zona</p>
       ${zonasVisibles().map(z => `<a class="zone-row" href="#directorio" data-zona="${z}"><strong>${z}</strong><span class="zinfo"><span>${textoZona(z)}</span>${cuponesVisibles() && cuponesZona(z) ? `<span class="badge b-cupon">${cuponesZona(z)} ${cuponesZona(z) === 1 ? "cupón" : "cupones"}</span>` : ""}</span></a>`).join("")}
@@ -1749,7 +1756,7 @@ function vRegistrar(enviado, adm){
       <label class="fld" for="r-nombre">Nombre del negocio<input id="r-nombre" type="text" required></label>
       <div class="two">
         <label class="fld" for="r-cat">Categoría<select id="r-cat">${CATEGORIAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join("")}</select></label>
-        <label class="fld" for="r-wa">WhatsApp (10 dígitos)<input id="r-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567" required></label>
+        <label class="fld" for="r-wa">WhatsApp del negocio (10 dígitos; se muestra público para que te escriban)<input id="r-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567" required></label>
       </div>
       <fieldset><legend id="lg-zonas">Zona</legend>
         ${zonasChecks()}
@@ -1789,7 +1796,7 @@ function vRegistrar(enviado, adm){
         </div>
       </fieldset>
       <label class="fld" for="r-mail">Correo (opcional, no se publica)<input id="r-mail" type="email" inputmode="email" autocomplete="email" placeholder="tunegocio@correo.com"></label>${campoNovedades("r")}`}
-      ${adm ? "" : `<input type="text" id="fx-r9k3" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0"><label class="opt"><input type="checkbox" id="r-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>`}
+      ${adm ? "" : `<input type="text" id="fx-r9k3" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0"><label class="opt"><input type="checkbox" id="r-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>`}
       <div id="r-err" class="notice err" hidden></div>
       <div><button class="btn" type="submit">${adm ? "Publicar negocio" : "Enviar solicitud"}</button></div>
     </form>
@@ -2575,13 +2582,13 @@ function vParaNegocios(){
       <p class="muted" style="max-width:60ch">Solo necesitamos estos datos. Revisamos tu solicitud y te escribimos por WhatsApp para completar tu horario y tus fotos.</p>
       <form class="reg" id="fRapido" novalidate>
         <label class="fld" for="q-nombre">Nombre del negocio<input id="q-nombre" type="text" maxlength="80" autocomplete="organization"></label>
-        <label class="fld" for="q-wa">WhatsApp (10 dígitos)<input id="q-wa" type="tel" inputmode="numeric" autocomplete="tel" placeholder="4421234567"></label>
+        <label class="fld" for="q-wa">WhatsApp del negocio (10 dígitos; se muestra público para que te escriban)<input id="q-wa" type="tel" inputmode="numeric" autocomplete="tel" placeholder="4421234567"></label>
         <label class="fld" for="q-zona">Zona<select id="q-zona"><option value="">Elige tu zona</option>${opZona}</select></label>
         <label class="fld" for="q-cat">Categoría<select id="q-cat"><option value="">Elige una categoría</option>${CATEGORIAS.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join("")}</select></label>
         <label class="fld" for="q-tipo">¿Cómo atiendes?<select id="q-tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${esc(t.nombre)}</option>`).join("")}</select></label>
         ${campoCorreo("q")}
         <input type="text" id="fx-q7m1" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
-        <label class="opt"><input type="checkbox" id="q-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>
+        <label class="opt"><input type="checkbox" id="q-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>
         <div id="q-err" class="notice err" role="alert" hidden></div>
         <div><button class="btn" type="submit">Enviar mi registro</button></div>
       </form>
@@ -2799,12 +2806,12 @@ function vRegEvento(enviado){
         <label class="fld" for="e-precio">Precio<input id="e-precio" type="text" placeholder="Entrada libre, $150, etc."></label>
         <label class="fld" for="e-org">Quién lo organiza<input id="e-org" type="text"></label>
       </div>
-      <label class="fld" for="e-wa">WhatsApp de contacto (10 dígitos)<input id="e-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567"></label>
+      <label class="fld" for="e-wa">WhatsApp de contacto (10 dígitos; se muestra público en el evento)<input id="e-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567"></label>
       <label class="fld" for="e-web">Página o enlace del evento <small>(opcional: boletos, Instagram, Facebook o sitio web)</small><input id="e-web" type="url" inputmode="url" autocomplete="url" maxlength="200" placeholder="https://"></label>
       <label class="fld" for="e-desc">Descripción<textarea id="e-desc" maxlength="280" placeholder="Qué habrá, para quién es y qué hay que llevar."></textarea></label>
       <label class="opt"><input type="checkbox" id="e-mimx"><span>Quiero tener mi propia página para vender boletos o promocionar mis eventos. <small>Opcional: mimx te contacta por WhatsApp.</small></span></label>
       <input type="text" id="fx-e4m8" name="wq_k7p2" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
-      <label class="opt"><input type="checkbox" id="e-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos.</span></label>
+      <label class="opt"><input type="checkbox" id="e-ok"><span>Acepto los <a href="#terminos">términos de uso</a>, el <a href="#privacidad">aviso de privacidad</a> y que ZonaQro publique estos datos, incluido el WhatsApp.</span></label>
       <div id="e-err" class="notice err" hidden></div>
       <div><button class="btn" type="submit">Enviar evento</button></div>
     </form>
@@ -3033,7 +3040,8 @@ function render(){
   else if(h === "negocios") html = vParaNegocios();
   else { html = vInicio(); nav = "inicio"; }
   if(DATA.error && !DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos"].includes(nav)) html = vErrorRed();
-  if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
+  if(DATA.cargando && nav === "inicio") html = `<section class="hero">${heroTexto()}<div class="zones-board" role="status"><p class="eyebrow">Explora por zona</p><p class="muted">Cargando…</p></div></section>`;
+  else if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
   app.innerHTML = html;
   if(h.startsWith("editar-")) try{ avanceEd(); }catch(err){}
   try{
@@ -3350,5 +3358,6 @@ try{ const zq = zonaValida(new URLSearchParams(location.search).get("zona")); if
 if(!ZONAS.includes(estado.f.zona) && !String(estado.f.zona || "").startsWith(MP)) estado.f.zona = "";
 render();
 cargarPublico();
+setTimeout(() => document.documentElement.classList.remove("cargando"), 4000); // por si la carga se alarga: el pie siempre vuelve a verse
 cargarSinonimos();
 </script>
