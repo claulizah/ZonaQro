@@ -56,6 +56,21 @@ async function casos(browser, nombre, vp){
   ok(await p.evaluate(() => [...document.querySelectorAll(".chip small")].every(e => getComputedStyle(e).opacity === "1")), "el número ya no se aclara con opacidad");
   ok(await p.evaluate(() => [...document.querySelectorAll('link[href*="fonts.googleapis.com/css2"]')].some(l => l.media === "all")), "tras cargar, la hoja de fuentes quedó en media=all");
   ok(s.errores.length === 0, "sin errores de página" + (s.errores[0] ? ": " + s.errores[0] : "")); await ctx.close();
+  // Salto de diseño al abrir en frío una ficha, el directorio y la portada (el pie no debe saltar cuando llegan los datos)
+  for(const h of ["#n-n-0", "#directorio", "#inicio"]){
+    const c2 = await browser.newContext({ viewport: vp }), q = await c2.newPage();
+    const json = b => ({ status: 200, contentType: "application/json", body: JSON.stringify(b) });
+    await q.route("https://zonaqro.com/**", r => r.fulfill(r.request().url().includes("/rest/") ? json([]) : { status: 200, contentType: "text/html", body: html }));
+    await q.route("https://fonts.*/**", r => r.fulfill({ status: 200, body: "" }));
+    await q.route("**/rest/v1/**", r => r.fulfill(json([])));
+    await q.route("**/rest/v1/negocios*", r => r.fulfill(json(NEGS)));
+    await q.route("**/rpc/**", r => r.fulfill({ status: 200, body: "null" }));
+    await q.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => { for(const e of l.getEntries()) if(!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
+    await q.goto("https://zonaqro.com/" + h); await q.waitForTimeout(1500);
+    const cls = await q.evaluate(() => window.__cls);
+    ok(cls < 0.1, "abrir " + h + " en frío no salta el diseño (CLS " + cls.toFixed(3) + " < 0.1)");
+    await c2.close();
+  }
 }
 (async () => {
   const browser = await chromium.launch();
