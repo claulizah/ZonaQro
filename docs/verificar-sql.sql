@@ -64,6 +64,11 @@ with
     union all select 35, '35', 'correos: RLS, política de admin, registrar_correo() y anon sin acceso', exists (select 1 from tab where t = 'correos' and rls) and exists (select 1 from pol where (t, n) = ('correos', 'admin correos')) and exists (select 1 from fn where n = 'registrar_correo') and not exists (select 1 from acl where t = 'correos' and rol = 'anon')
     union all select 36, '36', 'sin TRUNCATE, REFERENCES ni TRIGGER para anon y authenticated, y respaldo_grants_36', exists (select 1 from tab where t = 'respaldo_grants_36')
                                        and not exists (select 1 from acl where rol in ('anon', 'authenticated') and t <> 'respaldo_grants_36' and p in ('TRUNCATE', 'REFERENCES', 'TRIGGER'))
+    union all select 37, '37', 'cuponera: config con interruptor, cupones/emitidos/bitácora con RLS, funciones y anon sin acceso a emitidos', exists (select 1 from tab where t = 'config' and rls) and exists (select 1 from tab where t = 'cupones' and rls) and exists (select 1 from tab where t = 'cupon_emitidos' and rls)
+                                       and exists (select 1 from tab where t = 'cupones_bitacora' and rls) and exists (select 1 from tab where t = 'cupon_ritmo' and rls)
+                                       and (select count(*) from fn where n in ('hoy_mx', 'cuponera_activa', 'cupon_con_cupo', 'crear_cupon', 'obtener_cupon', 'canjear_cupon', 'anular_canje', 'mis_cupones', 'cuponera_ensayo_migracion', 'cuponera_limpiar_emitidos')) >= 10
+                                       and not exists (select 1 from acl where rol = 'anon' and t in ('cupon_emitidos', 'cupones_bitacora', 'cupon_ritmo'))
+                                       and not exists (select 1 from acl where rol in ('anon', 'authenticated') and t in ('cupones', 'config', 'cupon_emitidos', 'cupones_bitacora', 'cupon_ritmo') and p in ('TRUNCATE', 'REFERENCES', 'TRIGGER', 'INSERT', 'UPDATE', 'DELETE') and rol = 'anon')
   )
 select sec as seccion, que as comprobacion, ok as aplicada from (
   select ord, sec, que, ok from r

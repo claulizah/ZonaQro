@@ -952,3 +952,294 @@ end $$;
 --   alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated;
 --   alter default privileges in schema public grant update, delete on tables to anon;
 --   (y si ya no lo necesitas:  drop table public.respaldo_grants_36;)
+
+
+-- ===== 37. Cuponera v1 (interruptor APAGADO; para ejecutar a mano, NO antes del 12 de dic) =====
+-- Cupones con estados, topes y código único por persona de un solo uso. Detalle y decisiones: docs/cuponera-propuesta.md (versión 2, aprobada).
+-- Con el interruptor apagado (config.cuponera_activa = false, que es como queda): el público no ve ninguna fila de la tabla cupones, obtener_cupon() y
+-- canjear_cupon() rechazan, y el sitio sigue mostrando los cupones de siempre (negocios.cupones). Encender o apagar = una fila (ver al final); apagar no borra nada.
+-- Todas las fechas de vigencia y los periodos de los topes se calculan en la hora de la Ciudad de México (America/Mexico_City, semana desde el lunes).
+-- No guarda datos personales: ni IP, ni navegador, ni teléfono, ni correo de quien obtiene un cupón.
+-- ENSAYO (no deja nada): ejecuta  BEGIN;  esta sección completa  y al final  ROLLBACK;
+-- RESPALDO: no toca datos existentes (solo agrega tablas y funciones y amplía los tipos de métrica). La migración de negocios.cupones es un bloque aparte, comentado,
+--   que guarda copia en respaldo_cupones_37 y NO se corre sin tu OK; para ver qué convertiría, usa  select * from public.cuponera_ensayo_migracion();  (solo lee).
+-- DESHACER: está al final de la sección.
+
+-- 37a. Interruptor y hora de la Ciudad de México
+create table if not exists public.config (
+  clave      text primary key check (clave ~ '^[a-z_]{3,40}$'),
+  valor      jsonb not null default 'false'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.config enable row level security;
+revoke all on public.config from public, anon, authenticated;
+grant select (clave, valor) on public.config to anon;
+grant select, insert, update, delete on public.config to authenticated;
+drop policy if exists "publico lee interruptores" on public.config;
+create policy "publico lee interruptores" on public.config for select to anon using (clave in ('cuponera_activa'));
+drop policy if exists "admin config" on public.config;
+create policy "admin config" on public.config for all to authenticated using (public.es_admin()) with check (public.es_admin());
+insert into public.config (clave, valor) values ('cuponera_activa', 'false'::jsonb) on conflict (clave) do nothing;   -- nunca pisa el valor que ya tengas
+
+create or replace function public.hoy_mx() returns date language sql stable as $$ select (now() at time zone 'America/Mexico_City')::date $$;
+revoke all on function public.hoy_mx() from public;
+grant execute on function public.hoy_mx() to anon, authenticated;
+create or replace function public.cuponera_activa() returns boolean language sql stable security definer set search_path = public as
+  $$ select coalesce((select valor = 'true'::jsonb from public.config where clave = 'cuponera_activa'), false) $$;
+revoke all on function public.cuponera_activa() from public;
+grant execute on function public.cuponera_activa() to anon, authenticated;
+
+-- 37b. Cupones
+create table if not exists public.cupones (
+  id            uuid primary key default gen_random_uuid(),
+  negocio_id    text not null references public.negocios(id) on update cascade on delete cascade,
+  titulo        text not null check (char_length(titulo) between 3 and 80),
+  detalle       text not null default '' check (char_length(detalle) <= 200),
+  codigo        text not null check (codigo ~ '^[A-Z0-9]{3,8}$'),
+  vigente_desde date not null,
+  vigente_hasta date not null,
+  limite_usos   integer check (limite_usos is null or limite_usos > 0),
+  usos          integer not null default 0 check (usos >= 0),
+  tope_total    integer check (tope_total is null or tope_total > 0),
+  tope_periodo  integer check (tope_periodo is null or tope_periodo > 0),
+  periodo       text not null default 'dia' check (periodo in ('dia', 'semana', 'mes')),
+  estado        text not null default 'pendiente' check (estado in ('pendiente', 'aprobado', 'vencido', 'rechazado')),
+  destacado     boolean not null default false,
+  motivo        text not null default '' check (char_length(motivo) <= 200),
+  created_at    timestamptz not null default now(),
+  aprobado_at   timestamptz,
+  unique (negocio_id, codigo),
+  check (vigente_hasta >= vigente_desde and vigente_hasta - vigente_desde <= 120),
+  check (limite_usos is null or usos <= limite_usos)
+);
+create index if not exists cupones_negocio_idx on public.cupones (negocio_id, estado);
+alter table public.cupones enable row level security;
+revoke all on public.cupones from public, anon, authenticated;
+grant select, insert, update, delete on public.cupones to authenticated;     -- solo la administradora pasa la política; el resto de sesiones no ve nada
+
+-- 37c. Códigos emitidos (uno por persona, de un solo uso) y bitácora de canjes. Nada de esto es legible ni escribible por el público.
+create table if not exists public.cupon_emitidos (
+  id          uuid primary key default gen_random_uuid(),
+  cupon_id    uuid not null references public.cupones(id) on delete cascade,
+  codigo      text not null unique,
+  emitido_at  timestamptz not null default now(),
+  periodo_ini date not null,
+  canjeado_at timestamptz
+);
+create index if not exists cupon_emitidos_cupon_idx on public.cupon_emitidos (cupon_id, emitido_at);
+create index if not exists cupon_emitidos_periodo_idx on public.cupon_emitidos (cupon_id, periodo_ini);
+alter table public.cupon_emitidos enable row level security;
+revoke all on public.cupon_emitidos from public, anon, authenticated;
+grant select, update on public.cupon_emitidos to authenticated;
+create table if not exists public.cupones_bitacora (
+  id         bigserial primary key,
+  cupon_id   uuid,
+  emitido_id uuid,
+  accion     text not null check (accion in ('canje', 'anulacion')),
+  at         timestamptz not null default now()
+);
+alter table public.cupones_bitacora enable row level security;
+revoke all on public.cupones_bitacora from public, anon, authenticated;
+grant select on public.cupones_bitacora to authenticated;
+create table if not exists public.cupon_ritmo (            -- intentos de canje por negocio y minuto (mismo patrón que clics_ritmo)
+  negocio_id text not null, minuto timestamptz not null, n integer not null default 0, primary key (negocio_id, minuto)
+);
+alter table public.cupon_ritmo enable row level security;
+revoke all on public.cupon_ritmo from public, anon, authenticated;
+
+-- ¿Tiene cupo y vigencia un cupón? (security definer: la política pública no puede mirar cupon_emitidos directamente)
+create or replace function public.cupon_con_cupo(p_id uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.cupones c join public.negocios n on n.id = c.negocio_id
+                  where c.id = p_id and c.estado = 'aprobado' and n.estado = 'aprobado'
+                    and public.hoy_mx() between c.vigente_desde and c.vigente_hasta
+                    and (c.limite_usos is null or c.usos < c.limite_usos)
+                    and (c.tope_total is null or (select count(*) from public.cupon_emitidos e where e.cupon_id = c.id) < c.tope_total)) $$;
+revoke all on function public.cupon_con_cupo(uuid) from public;
+grant execute on function public.cupon_con_cupo(uuid) to anon, authenticated;
+
+-- Políticas. El público (anon) solo lee cupones aprobados, vigentes, con cupo, de negocios aprobados y con el interruptor encendido, y solo estas columnas.
+grant select (id, negocio_id, titulo, detalle, vigente_hasta, destacado) on public.cupones to anon;
+drop policy if exists "publico lee cupones" on public.cupones;
+create policy "publico lee cupones" on public.cupones for select to anon using (public.cuponera_activa() and public.cupon_con_cupo(id));
+drop policy if exists "admin cupones" on public.cupones;
+create policy "admin cupones" on public.cupones for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists "admin emitidos" on public.cupon_emitidos;
+create policy "admin emitidos" on public.cupon_emitidos for all to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists "admin bitacora cupones" on public.cupones_bitacora;
+create policy "admin bitacora cupones" on public.cupones_bitacora for select to authenticated using (public.es_admin());
+
+-- La fecha de aprobación la pone el servidor; la administradora es la única que cambia estado, destacado, topes y motivo (el público ni siquiera puede escribir).
+create or replace function public.cupones_ts() returns trigger language plpgsql as $$
+begin
+  if new.estado = 'aprobado' and (tg_op = 'INSERT' or old.estado is distinct from 'aprobado') then new.aprobado_at := now(); end if;
+  if new.estado <> 'aprobado' and tg_op = 'UPDATE' and old.estado = 'aprobado' then new.aprobado_at := old.aprobado_at; end if;
+  return new;
+end $$;
+revoke all on function public.cupones_ts() from public, anon, authenticated;
+drop trigger if exists cupones_ts_t on public.cupones;
+create trigger cupones_ts_t before insert or update on public.cupones for each row execute function public.cupones_ts();
+
+-- 37d. El negocio crea cupones con su enlace personal: entran SIEMPRE pendientes, sin destacar, con topes dentro del máximo.
+create or replace function public.crear_cupon(p_token text, p_titulo text, p_detalle text, p_codigo text, p_desde date, p_hasta date,
+                                              p_limite_usos integer default null, p_tope_periodo integer default null, p_periodo text default 'dia')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare n public.negocios; v_id uuid; v_cod text := upper(btrim(coalesce(p_codigo, ''))); v_tit text := btrim(coalesce(p_titulo, ''));
+        v_per text := coalesce(nullif(p_periodo, ''), 'dia'); v_tp integer := coalesce(p_tope_periodo, 30);
+begin
+  if not public.cuponera_activa() then raise exception 'Los cupones no están disponibles por ahora.'; end if;
+  if p_token is null or char_length(p_token) < 20 then raise exception 'Enlace no válido'; end if;
+  select * into n from public.negocios where token_edicion = p_token and estado = 'aprobado';
+  if not found then raise exception 'Enlace no válido'; end if;
+  if char_length(v_tit) not between 3 and 80 or char_length(coalesce(p_detalle, '')) > 200 or v_cod !~ '^[A-Z0-9]{3,8}$' or v_per not in ('dia', 'semana', 'mes')
+     or p_desde is null or p_hasta is null or p_desde < public.hoy_mx() or p_hasta < p_desde or p_hasta - p_desde > 120
+     or (p_limite_usos is not null and p_limite_usos <= 0) or v_tp <= 0 or v_tp > 200 then
+    raise exception 'Revisa los datos del cupón.'; end if;
+  if (select count(*) from public.cupones where negocio_id = n.id and estado = 'pendiente') >= 3 then raise exception 'Ya tienes 3 cupones en revisión. Espera a que los revisemos.'; end if;
+  if (select count(*) from public.cupones where negocio_id = n.id and (created_at at time zone 'America/Mexico_City')::date = public.hoy_mx()) >= 10 then raise exception 'Hoy ya mandaste muchos cupones. Intenta mañana.'; end if;
+  begin
+    insert into public.cupones (negocio_id, titulo, detalle, codigo, vigente_desde, vigente_hasta, limite_usos, tope_total, tope_periodo, periodo, estado, destacado, motivo)
+    values (n.id, v_tit, btrim(coalesce(p_detalle, '')), v_cod, p_desde, p_hasta, p_limite_usos, 500, v_tp, v_per, 'pendiente', false, '') returning id into v_id;
+  exception when unique_violation then raise exception 'Ya tienes un cupón con ese código.'; end;
+  return v_id;
+end $$;
+revoke all on function public.crear_cupon(text, text, text, text, date, date, integer, integer, text) from public;
+grant execute on function public.crear_cupon(text, text, text, text, date, date, integer, integer, text) to anon, authenticated;
+
+-- 37e. La persona obtiene su código (en pantalla; sin datos personales). Bloquea la fila del cupón mientras cuenta para no pasar del tope.
+create or replace function public.obtener_cupon(p_cupon uuid) returns text language plpgsql security definer set search_path = public as $$
+declare c public.cupones; v_ini date; v_hoy date := public.hoy_mx(); v_cod text; i integer; k integer; v_alf constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; v_b bytea;
+begin
+  if not public.cuponera_activa() or p_cupon is null then raise exception 'Este cupón no está disponible.'; end if;
+  select * into c from public.cupones where id = p_cupon for update;
+  if not found or not public.cupon_con_cupo(p_cupon) then raise exception 'Este cupón no está disponible.'; end if;
+  v_ini := case c.periodo when 'semana' then date_trunc('week', v_hoy::timestamp)::date when 'mes' then date_trunc('month', v_hoy::timestamp)::date else v_hoy end;
+  if c.tope_periodo is not null and (select count(*) from public.cupon_emitidos where cupon_id = c.id and periodo_ini = v_ini) >= c.tope_periodo then raise exception 'Este cupón no está disponible.'; end if;
+  if (select count(*) from public.cupon_emitidos where cupon_id = c.id and emitido_at > now() - interval '1 minute') >= 10
+     or (select count(*) from public.cupon_emitidos where emitido_at > now() - interval '1 hour') >= 120 then raise exception 'Hay muchas solicitudes en este momento. Intenta de nuevo en un rato.'; end if;
+  for i in 1..6 loop
+    v_b := decode(replace(gen_random_uuid()::text, '-', ''), 'hex'); v_cod := c.codigo || '-';
+    for k in 1..6 loop v_cod := v_cod || substr(v_alf, (get_byte(v_b, k + 4) % 31) + 1, 1); end loop;
+    begin insert into public.cupon_emitidos (cupon_id, codigo, periodo_ini) values (c.id, v_cod, v_ini); return v_cod;
+    exception when unique_violation then null; end;
+  end loop;
+  raise exception 'No pudimos generar tu código. Intenta de nuevo.';
+end $$;
+revoke all on function public.obtener_cupon(uuid) from public;
+grant execute on function public.obtener_cupon(uuid) to anon, authenticated;
+
+-- 37f. El negocio canjea el código de una persona (una sola vez) con su enlace personal. Todos los fallos dan el mismo mensaje.
+create or replace function public.canjear_cupon(p_token text, p_codigo text) returns jsonb language plpgsql security definer set search_path = public as $$
+declare ng public.negocios; e public.cupon_emitidos; c public.cupones; v integer; v_cod text := upper(btrim(coalesce(p_codigo, ''))); v_msg constant text := 'Código no válido o ya usado.';
+begin
+  if not public.cuponera_activa() then raise exception 'Los cupones no están disponibles por ahora.'; end if;
+  if p_token is null or char_length(p_token) < 20 then raise exception 'Enlace no válido'; end if;
+  select * into ng from public.negocios where token_edicion = p_token and estado = 'aprobado';
+  if not found then raise exception 'Enlace no válido'; end if;
+  insert into public.cupon_ritmo (negocio_id, minuto, n) values (ng.id, date_trunc('minute', now()), 1) on conflict (negocio_id, minuto) do update set n = public.cupon_ritmo.n + 1 returning public.cupon_ritmo.n into v;
+  if v > 30 then return jsonb_build_object('ok', false, 'mensaje', 'Demasiados intentos. Espera un minuto.'); end if;   -- se devuelve (no se lanza error) para que el conteo no se deshaga
+  if random() < 0.01 then delete from public.cupon_ritmo where minuto < now() - interval '1 day'; end if;
+  if v_cod !~ '^[A-Z0-9]{3,8}-[A-Z2-9]{6}$' then return jsonb_build_object('ok', false, 'mensaje', v_msg); end if;
+  select e2.* into e from public.cupon_emitidos e2 join public.cupones c2 on c2.id = e2.cupon_id where e2.codigo = v_cod and c2.negocio_id = ng.id for update of e2;
+  if not found or e.canjeado_at is not null then return jsonb_build_object('ok', false, 'mensaje', v_msg); end if;
+  select * into c from public.cupones where id = e.cupon_id for update;
+  if c.estado <> 'aprobado' or public.hoy_mx() not between c.vigente_desde and c.vigente_hasta or (c.limite_usos is not null and c.usos >= c.limite_usos) then return jsonb_build_object('ok', false, 'mensaje', v_msg); end if;
+  update public.cupon_emitidos set canjeado_at = now() where id = e.id and canjeado_at is null;
+  if not found then return jsonb_build_object('ok', false, 'mensaje', v_msg); end if;
+  update public.cupones set usos = usos + 1 where id = c.id;
+  insert into public.cupones_bitacora (cupon_id, emitido_id, accion) values (c.id, e.id, 'canje');
+  return jsonb_build_object('ok', true, 'titulo', c.titulo, 'detalle', c.detalle);
+end $$;
+revoke all on function public.canjear_cupon(text, text) from public;
+grant execute on function public.canjear_cupon(text, text) to anon, authenticated;
+
+-- 37g. Solo la administradora anula un canje (queda en la bitácora)
+create or replace function public.anular_canje(p_codigo text) returns void language plpgsql security definer set search_path = public as $$
+declare e public.cupon_emitidos;
+begin
+  if not public.es_admin() then raise exception 'Solo la administradora puede anular un canje.'; end if;
+  select * into e from public.cupon_emitidos where codigo = upper(btrim(coalesce(p_codigo, ''))) for update;
+  if not found or e.canjeado_at is null then raise exception 'Ese código no está canjeado.'; end if;
+  update public.cupon_emitidos set canjeado_at = null where id = e.id;
+  update public.cupones set usos = greatest(usos - 1, 0) where id = e.cupon_id;
+  insert into public.cupones_bitacora (cupon_id, emitido_id, accion) values (e.cupon_id, e.id, 'anulacion');
+end $$;
+revoke all on function public.anular_canje(text) from public;
+grant execute on function public.anular_canje(text) to authenticated;
+
+-- 37h. El negocio ve solo sus cupones y sus conteos (sin motivo interno)
+create or replace function public.mis_cupones(p_token text) returns jsonb language plpgsql security definer stable set search_path = public as $$
+declare n public.negocios;
+begin
+  if p_token is null or char_length(p_token) < 20 then raise exception 'Enlace no válido'; end if;
+  select * into n from public.negocios where token_edicion = p_token and estado <> 'rechazado';
+  if not found then raise exception 'Enlace no válido'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'titulo', c.titulo, 'detalle', c.detalle, 'codigo', c.codigo, 'estado', c.estado, 'vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta,
+            'limite_usos', c.limite_usos, 'usos', c.usos, 'tope_total', c.tope_total, 'tope_periodo', c.tope_periodo, 'periodo', c.periodo,
+            'obtenidos', (select count(*) from public.cupon_emitidos e where e.cupon_id = c.id), 'canjeados', (select count(*) from public.cupon_emitidos e where e.cupon_id = c.id and e.canjeado_at is not null)) order by c.created_at desc)
+     from public.cupones c where c.negocio_id = n.id), '[]'::jsonb);
+end $$;
+revoke all on function public.mis_cupones(text) from public;
+grant execute on function public.mis_cupones(text) to anon, authenticated;
+
+-- 37i. Métricas: tipos cupon_vista y cupon_toque (referencia = id del cupón; debe existir). Misma función que la sección 30, con estos dos tipos más.
+alter table public.metricas drop constraint if exists metricas_tipo_check;
+alter table public.metricas add constraint metricas_tipo_check
+  check (tipo in ('visita','vista','wa','web','cupon','evento_wa','evento_link','zona','cat','compartir','registro_vista','registro_inicio','registro_envio','registro_error','evento_vista','evento_inicio','evento_envio','otro_envio','utm_visita','utm_wa','utm_registro','envio_descartado','tope_envios','busqueda_vacia','cupon_vista','cupon_toque'));
+create or replace function public.registrar_evento(p_tipo text, p_ref text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare v_ref text := left(coalesce(p_ref, ''), 60);
+begin
+  if p_tipo not in ('visita','vista','wa','web','cupon','evento_wa','evento_link','zona','cat','compartir','registro_vista','registro_inicio','registro_envio','registro_error','evento_vista','evento_inicio','evento_envio','otro_envio','utm_visita','utm_wa','utm_registro','envio_descartado','tope_envios','busqueda_vacia','cupon_vista','cupon_toque') then return; end if;
+  if p_tipo = 'envio_descartado' and v_ref !~ '^(registro|evento):(trampa|rapido)$' then return; end if;
+  if p_tipo = 'tope_envios' and v_ref !~ '^(negocios|eventos):(hora|whatsapp)$' then return; end if;
+  if p_tipo = 'busqueda_vacia' and (v_ref !~ '^[a-z0-9ñ ]{3,30}\|[A-Za-zÁÉÍÓÚÜáéíóúüñÑ: -]{1,28}$' or v_ref ~ '[0-9]{4,}' or v_ref ~* '(@|http|www)') then return; end if;
+  if p_tipo in ('vista','wa','web','cupon') and not exists (select 1 from public.negocios where id = v_ref) then return; end if;
+  if p_tipo in ('cupon_vista','cupon_toque') and (v_ref !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' or not exists (select 1 from public.cupones where id = v_ref::uuid)) then return; end if;
+  if p_tipo in ('evento_wa','evento_link') and not exists (select 1 from public.eventos where id = v_ref) then return; end if;
+  if p_tipo = 'compartir' and v_ref !~ '^[nep]:[A-Za-z0-9_-]{1,50}$' then return; end if;
+  if p_tipo like 'utm\_%' and v_ref !~ '^[a-z0-9_-]{0,20}\|[a-z0-9_-]{0,12}\|[a-z0-9_-]{0,24}$' then return; end if;
+  if not exists (select 1 from public.metricas m where m.dia = current_date and m.tipo = p_tipo and m.ref = v_ref)
+     and (select count(*) from public.metricas m where m.dia = current_date and m.tipo = p_tipo) >= 300 then return; end if;
+  insert into public.metricas (dia, tipo, ref, n) values (current_date, p_tipo, v_ref, 1)
+  on conflict (dia, tipo, ref) do update set n = public.metricas.n + 1;
+end $$;
+revoke all on function public.registrar_evento(text, text) from public;
+grant execute on function public.registrar_evento(text, text) to anon, authenticated;
+
+-- 37j. Ensayo de la migración de negocios.cupones (SOLO LEE: devuelve qué se convertiría y qué no)
+create or replace function public.cuponera_ensayo_migracion()
+returns table (negocio_id text, titulo text, codigo text, vence text, se_convierte boolean, nota text) language sql stable security definer set search_path = public as $$
+  select n.id, left(coalesce(c->>'titulo', ''), 80), upper(coalesce(c->>'codigo', '')), coalesce(c->>'vence', ''),
+         coalesce(char_length(btrim(coalesce(c->>'titulo', ''))) between 3 and 80 and upper(coalesce(c->>'codigo', '')) ~ '^[A-Z0-9]{3,8}$' and coalesce(c->>'vence', '') ~ '^\d{4}-\d{2}-\d{2}$' and (c->>'vence') >= to_char(public.hoy_mx(), 'YYYY-MM-DD'), false),
+         case when char_length(btrim(coalesce(c->>'titulo', ''))) not between 3 and 80 then 'título no válido'
+              when upper(coalesce(c->>'codigo', '')) !~ '^[A-Z0-9]{3,8}$' then 'código no válido (3 a 8 letras o números)'
+              when coalesce(c->>'vence', '') !~ '^\d{4}-\d{2}-\d{2}$' then 'sin fecha de vencimiento clara'
+              when (c->>'vence') < to_char(public.hoy_mx(), 'YYYY-MM-DD') then 'ya venció' else 'ok' end
+    from public.negocios n cross join lateral jsonb_array_elements(case when jsonb_typeof(n.cupones) = 'array' then n.cupones else '[]'::jsonb end) c
+   where public.es_admin() $$;
+revoke all on function public.cuponera_ensayo_migracion() from public, anon;
+grant execute on function public.cuponera_ensayo_migracion() to authenticated;
+
+-- 37k. Retención (manual; no se programa nada): borra los códigos emitidos y NO canjeados de cupones vencidos hace más de p_dias días (por omisión 90). Los canjeados se conservan.
+create or replace function public.cuponera_limpiar_emitidos(p_dias integer default 90) returns integer language plpgsql security definer set search_path = public as $$
+declare v integer;
+begin
+  if not public.es_admin() then raise exception 'Solo la administradora.'; end if;
+  delete from public.cupon_emitidos e using public.cupones c where c.id = e.cupon_id and e.canjeado_at is null and c.vigente_hasta < public.hoy_mx() - greatest(p_dias, 30);
+  get diagnostics v = row_count; return v;
+end $$;
+revoke all on function public.cuponera_limpiar_emitidos(integer) from public, anon;
+grant execute on function public.cuponera_limpiar_emitidos(integer) to authenticated;
+
+-- Para ENCENDER la cuponera (solo con tu decisión, después del 12 de dic; apagar es la misma línea con 'false'):
+--   update public.config set valor = 'true'::jsonb, updated_at = now() where clave = 'cuponera_activa';
+-- MIGRACIÓN REAL de los cupones actuales (NO la corras sin tu OK; primero mira  select * from public.cuponera_ensayo_migracion();  y haz respaldo de negocios en CSV):
+--   create table if not exists public.respaldo_cupones_37 as select id as negocio_id, cupones, now() as respaldado_at from public.negocios where cupones <> '[]'::jsonb;
+--   alter table public.respaldo_cupones_37 enable row level security;  revoke all on public.respaldo_cupones_37 from public, anon, authenticated;
+--   insert into public.cupones (negocio_id, titulo, detalle, codigo, vigente_desde, vigente_hasta, tope_total, tope_periodo, estado)
+--   select negocio_id, titulo, '', codigo, public.hoy_mx(), vence::date, 500, 30, 'pendiente' from public.cuponera_ensayo_migracion() where se_convierte on conflict do nothing;   -- entran PENDIENTES: tú los apruebas en Admin > Cupones
+-- DESHACER 37 (borra los cupones y códigos de la cuponera; negocios.cupones no se toca. Exporta antes lo que quieras conservar):
+--   drop function if exists public.cuponera_limpiar_emitidos(integer), public.cuponera_ensayo_migracion(), public.mis_cupones(text), public.anular_canje(text), public.canjear_cupon(text, text), public.obtener_cupon(uuid),
+--     public.crear_cupon(text, text, text, text, date, date, integer, integer, text), public.cupon_con_cupo(uuid), public.cuponera_activa(), public.hoy_mx(), public.cupones_ts();
+--   drop table if exists public.cupon_ritmo, public.cupones_bitacora, public.cupon_emitidos, public.cupones, public.config;
+--   (y los tipos de métrica nuevos: vuelve a correr la sección 30 para dejar registrar_evento y su regla como antes)
