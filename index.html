@@ -624,6 +624,7 @@ async function cargarPublico(){
   DATA.cargando = false;
   const bar = document.getElementById("demoBar"); if(bar) bar.hidden = PROD || DATA.live;
   render(); document.documentElement.classList.remove("cargando"); // el pie aparece cuando el contenido ya está pintado
+  if(SB.ok) cargarCuponera(); // cuponera: solo se ve si el interruptor está encendido
 }
 function enviar(tabla, fila, local, vista, box){
   const btn = document.querySelector("form.reg button[type=submit]");
@@ -1467,7 +1468,8 @@ function boleto(b, c, conLink = true){
 function vCupones(){
   const f = estado.f;
   const items = negocios().filter(b => coincideZona(b, f.zona)).flatMap(b => cupDe(b).map(c => ({b,c})));
-  if(!negocios().some(b => cupDe(b).length)) return `<section>
+  const nuevos = CUP.activa ? CUP.lista.filter(c => c.vigente_hasta >= hoyMx()).map(c => ({b:negocios().find(x => x.id === c.negocio_id), c})).filter(x => x.b && coincideZona(x.b, f.zona)) : [];
+  if(!negocios().some(b => cupDe(b).length) && !(CUP.activa && CUP.lista.length)) return `<section>
     <div><p class="eyebrow">Cupones y promociones</p><h1 style="font-size:clamp(1.8rem,5vw,2.6rem)">Pronto</h1>
     <p class="muted" style="margin-top:8px">Estamos juntando descuentos y promos de los negocios de tu zona. Mientras tanto, mira el directorio.</p></div>
     <p><a class="btn" href="#directorio">Ver negocios</a></p>
@@ -1478,7 +1480,7 @@ function vCupones(){
     <div class="chips scrollrow" role="group" aria-label="Zona">
       ${chipsZona("fz", f.zona, false)}
     </div>
-    ${items.length ? `<div class="tickets">${items.map(({b,c}) => boleto(b,c)).join("")}</div>` : `<div class="empty">Aún no hay cupones en ${f.zona ? esc(nombreFiltro(f.zona)) : "esta zona"}. ${f.zona ? 'Mira también las otras zonas cercanas. <button type="button" class="btn sm" data-fz="">Ver todas las zonas</button>' : ""}</div>`}
+    ${items.length || nuevos.length ? `<div class="tickets">${nuevos.map(({b,c}) => boletoNuevo(b,c)).join("")}${items.map(({b,c}) => boleto(b,c)).join("")}</div>` : `<div class="empty">Aún no hay cupones en ${f.zona ? esc(nombreFiltro(f.zona)) : "esta zona"}. ${f.zona ? 'Mira también las otras zonas cercanas. <button type="button" class="btn sm" data-fz="">Ver todas las zonas</button>' : ""}</div>`}
   </section>`;
 }
 
@@ -1505,7 +1507,7 @@ function vNegocio(id){
       <div class="prod"><div class="swatch" style="background:${PALETA[(i + 2) % PALETA.length]}">${esc(iniciales(p.nombre))}</div>
       <strong>${esc(p.nombre)}</strong><span class="price">$${p.precio.toLocaleString("es-MX")}</span>
       <a class="btn sm wa" href="${waLink(b, "Hola, vi " + p.nombre + " en ZonaQro, ¿está disponible?")}" target="_blank" rel="noopener" data-wa="${b.id}">Lo quiero</a></div>`).join("")}</div></div>` : "";
-  const cupones = cupDe(b).length ? `<div class="panel"><h2>Cupones y promociones</h2><div class="tickets" style="grid-template-columns:1fr">${cupDe(b).map(c => boleto(b,c,false)).join("")}</div></div>` : "";
+  const cupones = cupDe(b).length || cupNuevos(b).length ? `<div class="panel"><h2>Cupones y promociones</h2><div class="tickets" style="grid-template-columns:1fr">${cupNuevos(b).map(c => boletoNuevo(b,c,false)).join("")}${cupDe(b).map(c => boleto(b,c,false)).join("")}</div></div>` : "";
   return `<section>
     <a class="back" href="#directorio">← Volver al directorio</a>
     <div class="biz-head">
@@ -1889,7 +1891,166 @@ async function cargarEdicion(token){
   try{ const d = await rpc("ficha_por_token", {p_token:token}); ED.datos = d; ED.fotos = d ? (Array.isArray(d.fotos) ? d.fotos.slice() : []) : []; ED.error = d ? "" : "invalido"; }
   catch(err){ ED.datos = null; ED.error = "red"; }
   ED.cargando = false; if((location.hash || "").startsWith("#editar-")) render();
+  if(ED.datos && CUP.activa) cargarMisCupones();
 }
+/* ===== Cuponera v1 (detrás del interruptor config.cuponera_activa; apagado = no se carga ni se ve nada) ===== */
+const hoyMx = () => new Intl.DateTimeFormat("en-CA", {timeZone:"America/Mexico_City", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date()); // hoy en la Ciudad de México (AAAA-MM-DD), no en UTC
+const masDiasMx = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const fechaCup = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ""); return m ? (+m[3]) + " " + MESES_C[+m[2] - 1] + " " + m[1] : ""; };
+const CUP = {activa:false, lista:[], mios:{}, listo:false};
+try{ CUP.mios = JSON.parse(localStorage.getItem("zq_cup") || "{}") || {}; }catch(e){}
+const guardarMios = () => { try{ localStorage.setItem("zq_cup", JSON.stringify(CUP.mios)); }catch(e){} };
+const cupNuevos = b => CUP.activa ? CUP.lista.filter(c => c.negocio_id === b.id && c.vigente_hasta >= hoyMx()) : [];
+const errCup = err => (err && err.name === "AbortError") || /fetch|network|failed|abort/i.test(String((err && err.message) || "")) ? "No pudimos conectar. Intenta en un rato." : String((err && err.message) || "No pudimos completar la acción.");
+function boletoNuevo(b, c, conLink = true){
+  const mio = CUP.mios[c.id];
+  const msg = mio ? "Mi cupón de " + b.nombre + " en ZonaQro: " + c.titulo + ". Código: " + mio.codigo + ". " + BASE_URL + "#n-" + enlaceNeg(b) : "";
+  return `<div class="ticket" data-cupon="${esc(c.id)}">
+    <div class="t-main">
+      ${c.destacado ? '<p class="eyebrow">Destacado</p>' : ""}
+      ${conLink ? `<a class="t-biz" href="#n-${esc(b.id)}">${esc(nombreTarjeta(b.nombre))} · ${esc(b.zonas[0])}</a>` : ""}
+      <h2>${esc(c.titulo)}</h2>
+      ${c.detalle ? `<p class="small">${esc(c.detalle)}</p>` : ""}
+      <p class="small">Vigente hasta el ${esc(fechaCup(c.vigente_hasta))}</p>
+      ${mio ? '<p class="small">Muestra este código en el negocio. Sirve una sola vez.</p>' : ""}
+    </div>
+    <div class="t-side">
+      ${mio ? `<span class="code">${esc(mio.codigo)}</span><button type="button" class="btn sm ghost" data-cupcopy="${esc(mio.codigo)}">Copiar código</button><a class="btn sm ghost" target="_blank" rel="noopener" data-cupwa="${esc(c.id)}" href="https://wa.me/?text=${encodeURIComponent(sinEmoji(msg))}">Compartir por WhatsApp</a>`
+            : `<button type="button" class="btn sm" data-obtcup="${esc(c.id)}">Obtener cupón</button>`}
+    </div>
+  </div>`;
+}
+async function cargarCuponera(){
+  const antes = CUP.activa + "|" + CUP.lista.length;
+  try{
+    const c = await sb("/rest/v1/config?clave=eq.cuponera_activa&select=valor", {auth:false});
+    CUP.activa = !!(Array.isArray(c) && c[0] && c[0].valor === true);
+    CUP.lista = CUP.activa ? await sb("/rest/v1/cupones?select=id,negocio_id,titulo,detalle,vigente_hasta,destacado&order=destacado.desc,vigente_hasta.asc", {auth:false}) : [];
+  }catch(e){ CUP.activa = false; CUP.lista = []; } // sin la sección 37, o cualquier falla: apagada
+  if(!Array.isArray(CUP.lista)) CUP.lista = [];
+  CUP.lista.sort((a, b) => (b.destacado ? 1 : 0) - (a.destacado ? 1 : 0) || String(a.vigente_hasta).localeCompare(String(b.vigente_hasta))); // destacados primero
+  CUP.listo = true;
+  if(CUP.activa && ED.token) cargarMisCupones();
+  if(antes !== CUP.activa + "|" + CUP.lista.length && /^#(cupones|n-|directorio|inicio)?$|^#(cupones|n-)/.test(location.hash || "")) render(); // no se re-pinta sobre un formulario a medias
+}
+document.addEventListener("click", async e => {
+  const o = e.target.closest("[data-obtcup]");
+  if(o && !o.disabled){
+    const id = o.dataset.obtcup; if(CUP.mios[id]) return;
+    o.disabled = true; o.textContent = "Un momento…";
+    try{
+      const cod = await rpc("obtener_cupon", {p_cupon:id});
+      if(typeof cod !== "string" || !cod) throw new Error("No pudimos darte el código. Intenta otra vez.");
+      CUP.mios[id] = {codigo:cod, at:Date.now()}; guardarMios(); metrica("cupon_toque", id); render(); toast("Listo, este es tu código: " + cod);
+    }catch(err){ o.disabled = false; o.textContent = "Obtener cupón"; toast(errCup(err)); }
+    return;
+  }
+  const k = e.target.closest("[data-cupcopy]");
+  if(k){ try{ navigator.clipboard.writeText(k.dataset.cupcopy).then(() => toast("Código copiado"), () => toast("Selecciona el código para copiarlo")); }catch(err){ toast("Selecciona el código para copiarlo"); } }
+});
+/* --- Negocio: sus cupones, crear y canjear (desde su enlace personal) --- */
+const CN = {lista:null, cargando:false, err:"", canje:null};
+async function cargarMisCupones(){
+  if(!CUP.activa || !ED.token || CN.cargando) return; CN.cargando = true;
+  try{ CN.lista = await rpc("mis_cupones", {p_token:ED.token}); CN.err = ""; }catch(e){ CN.lista = null; CN.err = errCup(e); }
+  CN.cargando = false; if((location.hash || "").startsWith("#editar-")) render();
+}
+const ESTADO_CUP = {pendiente:"En revisión", aprobado:"Publicado", vencido:"Vencido", rechazado:"No aprobado"};
+function panelCuponesNegocio(){
+  if(!CUP.activa) return "";
+  const l = Array.isArray(CN.lista) ? CN.lista : [], min = hoyMx(), max = masDiasMx(min, 120);
+  return `<div class="panel" id="ep-cupones"><h2 style="font-size:1.15rem">Cupones</h2>
+    <p class="muted" style="margin:4px 0 10px;font-size:.9rem">Crea un cupón y lo revisamos antes de publicarlo. Quien lo quiera recibe un código de un solo uso; cuando te lo muestre, lo canjeas aquí.</p>
+    ${CN.err ? `<div class="notice err">${esc(CN.err)}</div>` : ""}
+    ${l.length ? `<div class="cn-lista">${l.map(c => `<div class="req"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(c.titulo)}</b><span class="meta">${esc(ESTADO_CUP[c.estado] || c.estado)}</span></div>
+      <p class="meta">Código ${esc(c.codigo)} · hasta el ${esc(fechaCup(c.vigente_hasta))} · obtenidos ${+c.obtenidos || 0} · canjeados ${+c.canjeados || 0}</p></div>`).join("")}</div>` : '<p class="muted small">Todavía no tienes cupones.</p>'}
+    <form class="reg" id="fCupCanje" novalidate style="margin-top:12px"><fieldset><legend>Canjear un código</legend>
+      <label class="fld" for="cn-cod">Código que te muestra tu cliente<input id="cn-cod" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="PAN-K7M2QX"></label>
+      <div id="cn-canje" class="notice${CN.canje && CN.canje.mal ? " err" : ""}" role="status"${CN.canje ? "" : " hidden"}>${CN.canje ? esc(CN.canje.txt) : ""}</div><div><button class="btn sm" type="submit">Canjear</button></div></fieldset></form>
+    <form class="reg" id="fCupNuevo" novalidate style="margin-top:12px"><fieldset><legend>Crear un cupón</legend>
+      <label class="fld" for="cn-titulo">Título (qué ofreces)<input id="cn-titulo" type="text" maxlength="80"></label>
+      <label class="fld" for="cn-detalle">Condiciones (opcional)<input id="cn-detalle" type="text" maxlength="200"></label>
+      <label class="fld" for="cn-codigo">Prefijo del código (3 a 8 letras o números)<input id="cn-codigo" type="text" maxlength="8" autocapitalize="characters" placeholder="PAN"></label>
+      <label class="fld" for="cn-hasta">Vigente hasta<input id="cn-hasta" type="date" min="${min}" max="${max}"></label>
+      <label class="fld" for="cn-limite">Límite de usos en total (opcional)<input id="cn-limite" type="number" inputmode="numeric" min="1" max="500"></label>
+      <label class="fld" for="cn-tope">Códigos que se pueden dar por periodo (opcional, máx. 200)<input id="cn-tope" type="number" inputmode="numeric" min="1" max="200"></label>
+      <label class="fld" for="cn-periodo">Periodo<select id="cn-periodo"><option value="dia">Por día</option><option value="semana">Por semana</option><option value="mes">Por mes</option></select></label>
+      <div id="cn-msg" class="notice" role="status" hidden></div><div><button class="btn" type="submit">Enviar a revisión</button></div></fieldset></form></div>`;
+}
+document.addEventListener("submit", async e => {
+  const id = e.target.id; if(id !== "fCupNuevo" && id !== "fCupCanje") return;
+  e.preventDefault(); const v = i => (document.getElementById(i) || {}).value || "", btn = e.target.querySelector("button[type=submit]");
+  const aviso = (el, txt, mal) => { el.hidden = false; el.className = "notice" + (mal ? " err" : ""); el.textContent = txt; };
+  if(id === "fCupCanje"){
+    const box = document.getElementById("cn-canje"), cod = v("cn-cod").trim().toUpperCase();
+    if(!cod){ aviso(box, "Escribe el código.", true); return; }
+    btn.disabled = true;
+    try{
+      const r = await rpc("canjear_cupon", {p_token:ED.token, p_codigo:cod});
+      CN.canje = r && r.ok ? {txt:"Canjeado: " + r.titulo + ". Ya no se puede usar otra vez.", mal:false} : {txt:(r && r.mensaje) || "Código no válido o ya usado.", mal:true};
+      aviso(box, CN.canje.txt, CN.canje.mal); if(r && r.ok){ document.getElementById("cn-cod").value = ""; cargarMisCupones(); } // al recargar la lista el mensaje se vuelve a pintar
+    }catch(err){ CN.canje = {txt:errCup(err), mal:true}; aviso(box, CN.canje.txt, true); }
+    btn.disabled = false; return;
+  }
+  const box = document.getElementById("cn-msg"), titulo = v("cn-titulo").trim(), codigo = v("cn-codigo").trim().toUpperCase(), hasta = v("cn-hasta"), min = hoyMx(), max = masDiasMx(min, 120);
+  const lim = v("cn-limite") ? +v("cn-limite") : null, tope = v("cn-tope") ? +v("cn-tope") : null, errs = [];
+  if(titulo.length < 3) errs.push("escribe el título (mínimo 3 letras)");
+  if(!/^[A-Z0-9]{3,8}$/.test(codigo)) errs.push("el prefijo lleva de 3 a 8 letras o números, sin espacios");
+  if(!hasta || hasta < min || hasta > max) errs.push("elige una fecha de hoy a 120 días");
+  if(lim !== null && !(lim >= 1 && lim <= 500)) errs.push("el límite de usos va de 1 a 500");
+  if(tope !== null && !(tope >= 1 && tope <= 200)) errs.push("los códigos por periodo van de 1 a 200");
+  if(errs.length){ aviso(box, "Para enviar: " + errs.join(", ") + ".", true); return; }
+  btn.disabled = true;
+  try{ await rpc("crear_cupon", {p_token:ED.token, p_titulo:titulo, p_detalle:v("cn-detalle").trim(), p_codigo:codigo, p_desde:min, p_hasta:hasta, p_limite_usos:lim, p_tope_periodo:tope, p_periodo:v("cn-periodo") || "dia"}); toast("Listo: tu cupón quedó en revisión"); await cargarMisCupones(); }
+  catch(err){ aviso(box, errCup(err), true); btn.disabled = false; }
+});
+/* --- Admin → Cupones --- */
+const AC = {lista:null, emit:{}, activa:null, error:"", cargando:false, listo:false};
+async function cargarAdminCupones(){
+  AC.cargando = true;
+  try{
+    AC.lista = await sb("/rest/v1/cupones?select=*&order=created_at.desc");
+    const em = await sb("/rest/v1/cupon_emitidos?select=cupon_id,canjeado_at&limit=5000"); AC.emit = {};
+    (em || []).forEach(x => { const r = AC.emit[x.cupon_id] || (AC.emit[x.cupon_id] = {o:0, c:0}); r.o++; if(x.canjeado_at) r.c++; });
+    AC.error = "";
+  }catch(err){ AC.lista = null; AC.error = err.message; }
+  try{ const c = await sb("/rest/v1/config?clave=eq.cuponera_activa&select=valor"); AC.activa = !!(c && c[0] && c[0].valor === true); }catch(err){ AC.activa = false; }
+  AC.cargando = false; AC.listo = true; if(location.hash === "#admin") render();
+}
+const cupPend = () => (AC.lista || []).filter(c => c.estado === "pendiente").length;
+const msgCupon = (c, nombre) => c.estado === "rechazado"
+  ? "Hola, buen día 👋. Revisamos tu cupón «" + c.titulo + "» de " + nombre + " y por ahora no pudimos publicarlo" + (c.motivo ? ": " + c.motivo : "") + ". Si quieres, ajústalo desde tu enlace personal y lo volvemos a revisar."
+  : "Hola, buen día 👋. Tu cupón «" + c.titulo + "» de " + nombre + " ya está publicado en ZonaQro. Cuando alguien te muestre su código, lo canjeas desde tu enlace personal. Gracias por ser parte.";
+function adminCupones(A){
+  if(!AC.listo) return '<p class="muted">Cargando…</p>';
+  if(!AC.lista) return '<div class="notice err">Falta correr la <b>sección 37</b> de supabase.sql en Supabase (cuponera). Hasta entonces el sitio no muestra cupones nuevos. Detalle: ' + esc(AC.error) + '</div>';
+  const nom = id => ((A.neg || []).find(n => n.id === id) || {}).nombre || id;
+  const tel = id => ((A.neg || []).find(n => n.id === id) || {}).whatsapp || "";
+  const filas = AC.lista.map(c => { const e = AC.emit[c.id] || {o:0, c:0}, t = tel(c.negocio_id), msg = msgCupon(c, nom(c.negocio_id)); return `<tr data-cuprow="${esc(c.id)}">
+    <td><b>${esc(nom(c.negocio_id))}</b><br>${esc(c.titulo)}${c.detalle ? `<br><small class="muted">${esc(c.detalle)}</small>` : ""}${c.motivo ? `<br><small class="muted">Motivo: ${esc(c.motivo)}</small>` : ""}</td>
+    <td>${esc(c.codigo)}<br><small>hasta ${esc(fechaCup(c.vigente_hasta))}</small></td>
+    <td>${esc(ESTADO_CUP[c.estado] || c.estado)}${c.destacado ? " · Destacado" : ""}</td>
+    <td class="num">${e.o}</td><td class="num">${e.c}</td>
+    <td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      ${c.estado === "pendiente" ? `<button class="btn sm" data-cupacc="aprobar" data-id="${esc(c.id)}">Aprobar</button><input data-cupmotivo="${esc(c.id)}" maxlength="200" placeholder="Motivo si rechazas" aria-label="Motivo de rechazo" style="min-width:140px"><button class="btn sm danger" data-cupacc="rechazar" data-id="${esc(c.id)}">Rechazar</button>` : ""}
+      ${c.estado === "aprobado" ? `<button class="btn sm ghost" data-cupacc="${c.destacado ? "quitar" : "destacar"}" data-id="${esc(c.id)}">${c.destacado ? "Quitar destacado" : "Destacar"}</button><button class="btn sm ghost" data-cupacc="vencido" data-id="${esc(c.id)}">Marcar vencido</button>` : ""}
+      ${c.estado === "aprobado" || c.estado === "rechazado" ? `<button class="btn sm ghost" data-cupcopymsg="${esc(msg)}">Copiar mensaje</button>${/^\d{10}$/.test(t) ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waTexto(t, msg))}">WhatsApp</a>` : ""}` : ""}
+    </div></td></tr>`; }).join("");
+  return `<div class="notice">Interruptor de la cuponera: <b>${AC.activa ? "ENCENDIDO" : "APAGADO"}</b>. Se cambia desde SQL (bloque «Encender» de la sección 37), no desde aquí.</div>
+    ${AC.lista.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Cupón</th><th>Código</th><th>Estado</th><th>Obtenidos</th><th>Canjeados</th><th>Acciones</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="muted">Todavía no hay cupones.</p>'}`;
+}
+document.addEventListener("click", async e => {
+  const cm = e.target.closest("[data-cupcopymsg]");
+  if(cm){ try{ navigator.clipboard.writeText(cm.dataset.cupcopymsg).then(() => toast("Mensaje copiado"), () => toast("No se pudo copiar")); }catch(err){ toast("No se pudo copiar"); } return; }
+  const a = e.target.closest("[data-cupacc]"); if(!a || a.disabled) return;
+  const id = a.dataset.id, acc = a.dataset.cupacc, motivo = ((document.querySelector('[data-cupmotivo="' + id + '"]') || {}).value || "").trim().slice(0, 200);
+  const cambio = {aprobar:{estado:"aprobado"}, rechazar:{estado:"rechazado", motivo}, vencido:{estado:"vencido"}, destacar:{destacado:true}, quitar:{destacado:false}}[acc]; if(!cambio) return;
+  a.disabled = true;
+  try{ await sb("/rest/v1/cupones?id=eq." + encodeURIComponent(id), {method:"PATCH", body:cambio, prefer:"return=minimal"}); toast("Listo"); AC.listo = false; AC.lista = null; await cargarAdminCupones(); }
+  catch(err){ toast("No se pudo: " + err.message); a.disabled = false; }
+});
+
 function filasHorarioEd(h){
   return DK.map(d => { const t = h && h[d]; return `<div class="ep-dia${t ? "" : " off"}"><label class="dn"><input type="checkbox" data-epd="${d}"${t ? " checked" : ""}> ${DL[d]}</label>
     <input type="time" data-epa="${d}" value="${esc(t ? t[0] : "09:00")}" aria-label="Abre ${DL[d]}"><span aria-hidden="true">–</span><input type="time" data-epc="${d}" value="${esc(t ? t[1] : "18:00")}" aria-label="Cierra ${DL[d]}"></div>`; }).join("");
@@ -1916,6 +2077,7 @@ function vEditarProp(){
       </div></div>
     <div class="panel ep-prog" id="epProg" aria-live="polite"></div>
     ${panelCompartirMiFicha(d)}
+    ${panelCuponesNegocio()}
     <form class="reg" id="fEdit" novalidate>
       <label class="fld" for="ep-desc">Descripción (qué vendes o qué servicio das)<textarea id="ep-desc" maxlength="300">${esc(d.descripcion)}</textarea></label>
       ${d.tipo === "local" ? `<label class="fld" for="ep-dir">Dirección del local<input id="ep-dir" type="text" maxlength="160" value="${esc(d.direccion)}"></label>` : ""}
@@ -2291,7 +2453,7 @@ function vAdminLive(tab){
     </form></section>`;
   const A = estado.admin;
   if(!A.cargado) return `<section><h1 style="font-size:clamp(1.8rem,5vw,2.4rem)">Panel de administración</h1><p class="muted">Cargando…</p></section>`;
-  tab = ["solicitudes","eventos","sugeridos","promos","opiniones","publicados","editar","pedir","cambios","reportes","rechazados","prospectos","agregar","metricas","zonas","semana","seguimiento","reclutamiento","gasto","reclamos","compartir","correos"].includes(tab) ? tab : "solicitudes";
+  tab = ["solicitudes","eventos","sugeridos","promos","opiniones","publicados","editar","pedir","cambios","reportes","rechazados","prospectos","agregar","metricas","zonas","semana","seguimiento","reclutamiento","gasto","reclamos","compartir","correos","cupones"].includes(tab) ? tab : "solicitudes";
   const RS = A.res || [];
   const pn = A.neg.filter(x => x.estado === "pendiente"), pe = A.ev.filter(x => x.estado === "pendiente"), pr = RS.filter(x => x.estado === "pendiente");
   const descartados = (() => { try{ return JSON.parse(localStorage.getItem("zq_desc") || "[]"); }catch(e){ return []; } })();
@@ -2332,6 +2494,7 @@ function vAdminLive(tab){
   if(tab === "compartir") cuerpo = adminCompartir(A);
   if(tab === "correos") cuerpo = adminCorreos(A);
   if(tab === "seguimiento") cuerpo = adminSeguimiento(A);
+  if(tab === "cupones") cuerpo = adminCupones(A);
   if(tab === "cambios") cuerpo = adminCambios(A);
   if(tab === "rechazados"){
     const rj = A.neg.filter(x => x.estado === "rechazado");
@@ -2452,6 +2615,7 @@ function vAdminLive(tab){
       <button class="chip" data-atab="agregar" aria-pressed="${tab==="agregar"}">Agregar negocio</button>
       <button class="chip" data-atab="semana" aria-pressed="${tab==="semana"}">Semana</button>
       <button class="chip" data-atab="seguimiento" aria-pressed="${tab==="seguimiento"}">Seguimiento</button>
+      <button class="chip" data-atab="cupones" aria-pressed="${tab==="cupones"}">Cupones${cupPend() ? ` <small>${cupPend()}</small>` : ""}</button>
       <button class="chip" data-atab="reclutamiento" aria-pressed="${tab==="reclutamiento"}">Reclutamiento${prospPorHacer(A) ? ` <small>${prospPorHacer(A)}</small>` : ""}</button>
       <button class="chip" data-atab="gasto" aria-pressed="${tab==="gasto"}">Gasto</button>
       <button class="chip" data-atab="reclamos" aria-pressed="${tab==="reclamos"}">Reclamos${reclamosPend(A) ? ` <small>${reclamosPend(A)}</small>` : ""}</button>
@@ -3054,6 +3218,8 @@ function render(){
     document.title = nb ? nb.nombre + " en " + nb.zonas.join(", ") + " | ZonaQro" : TT[h] ? TT[h] + " | ZonaQro" : "ZonaQro: negocios, servicios y cupones en tu zona";
   }catch(err){}
   if(h !== "admin" && !h.startsWith("editar-") && PROD && SB.ok && DATA.live){ if(unaVez("visita")){ metrica("visita", refOrigen() || "sitio"); metricaUtm("utm_visita"); } if((h.startsWith("n-") || h.startsWith("opinar-")) && unaVez("v" + h)) metrica("vista", (refNegocio(h.slice(h.indexOf("-")+1)) || {id: h.slice(h.indexOf("-")+1)}).id); if((h === "registrar" || h === "negocios") && unaVez("rv")) metrica("registro_vista", "negocio"); if(h === "publicar-evento" && unaVez("ev")) metrica("evento_vista", "evento"); }
+  if(h === "admin" && adminTab === "cupones" && SB.ok && SB.token && estado.admin.cargado && !AC.listo && !AC.cargando) cargarAdminCupones();
+  if(CUP.activa) document.querySelectorAll("[data-cupon]").forEach(el => { if(unaVez("cv" + el.dataset.cupon)) metrica("cupon_vista", el.dataset.cupon); });
   if(h === "admin" && SB.ok && SB.token && !estado.admin.cargado && !estado.admin.cargando){ estado.admin.cargando = true; cargarAdmin().finally(() => { estado.admin.cargando = false; }); }
   document.querySelectorAll("nav.main a, nav.tabbar a").forEach(a => { if(a.dataset.nav === nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   pintarZona(); pintarContacto(); vigilarBusqueda(h);
