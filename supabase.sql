@@ -873,3 +873,57 @@ end $$;
 revoke all on function public.registrar_correo(text, text, text, boolean, text) from public;
 grant execute on function public.registrar_correo(text, text, text, boolean, text) to anon, authenticated;
 -- DESHACER:  drop function public.registrar_correo(text, text, text, boolean, text);  drop table public.correos;   (borra los correos guardados: expórtalos antes)
+
+-- ===== 36. Permisos de tabla: quitar TRUNCATE, REFERENCES y TRIGGER a anon y authenticated =====
+-- Supabase da por defecto a anon y authenticated todos los permisos de tabla (incluidos TRUNCATE, REFERENCES y TRIGGER). El sitio no usa ninguno:
+-- la API solo hace SELECT, INSERT, UPDATE y DELETE, y eso lo siguen controlando las políticas de RLS (que NO frenan a TRUNCATE: con este permiso,
+-- cualquier sesión autenticada podría vaciar una tabla si tuviera acceso directo a la base). Las funciones del sitio son security definer (corren como el
+-- dueño) y el admin trabaja con SELECT/INSERT/UPDATE/DELETE, así que nada de eso cambia. Los triggers y las llaves foráneas existentes siguen funcionando:
+-- TRIGGER y REFERENCES solo se piden al CREARLOS, no al ejecutarlos.
+-- No toca SELECT, INSERT, UPDATE ni DELETE, ni los permisos por columna, ni service_role, ni las tablas de los esquemas auth o storage.
+-- ENSAYO 1 (solo lee; ejecútalo ANTES de la sección): lista lo que se quitaría
+--   select grantee, table_name, privilege_type from information_schema.role_table_grants
+--    where table_schema = 'public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER') order by 1, 2, 3;
+-- ENSAYO 2 (no deja nada): ejecuta  BEGIN;  esta sección completa  y al final  ROLLBACK;
+-- RESPALDO: la sección guarda lo que existía en public.respaldo_grants_36 (solo la administradora la ve) antes de quitarlo.
+-- DESHACER: está al final de la sección.
+create table if not exists public.respaldo_grants_36 (
+  grantee        text not null,
+  tabla          text not null,
+  privilege_type text not null,
+  respaldado_at  timestamptz not null default now(),
+  primary key (grantee, tabla, privilege_type)
+);
+alter table public.respaldo_grants_36 enable row level security;
+revoke all on public.respaldo_grants_36 from public, anon, authenticated;
+
+-- Primero se respalda lo que hay hoy (si se corre otra vez no pisa el respaldo original: on conflict do nothing).
+insert into public.respaldo_grants_36 (grantee, tabla, privilege_type)
+select g.grantee, g.table_name, g.privilege_type
+  from information_schema.role_table_grants g
+ where g.table_schema = 'public' and g.grantee in ('anon', 'authenticated') and g.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')
+   and g.table_name <> 'respaldo_grants_36'
+on conflict do nothing;
+
+-- Después se quitan, tabla por tabla (tablas y vistas de public). Idempotente: quitar un permiso que ya no está no hace nada.
+do $$
+declare t record;
+begin
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r', 'p', 'v') and c.relname <> 'respaldo_grants_36' loop
+    execute format('revoke truncate, references, trigger on public.%I from anon, authenticated', t.relname);
+  end loop;
+end $$;
+
+-- Las tablas que se creen después tampoco los traerán (para el rol que corre este script; en el editor de Supabase es postgres).
+alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;
+
+-- Comprobación (debe devolver 0 filas):
+--   select grantee, table_name, privilege_type from information_schema.role_table_grants
+--    where table_schema = 'public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER');
+-- DESHACER (vuelve a poner exactamente lo respaldado; el respaldo se conserva):
+--   do $$ declare r record; begin
+--     for r in select grantee, tabla, privilege_type from public.respaldo_grants_36 loop
+--       execute format('grant %s on public.%I to %I', r.privilege_type, r.tabla, r.grantee); end loop; end $$;
+--   alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated;
+--   (y si ya no lo necesitas:  drop table public.respaldo_grants_36;)
