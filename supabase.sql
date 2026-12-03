@@ -874,16 +874,19 @@ revoke all on function public.registrar_correo(text, text, text, boolean, text) 
 grant execute on function public.registrar_correo(text, text, text, boolean, text) to anon, authenticated;
 -- DESHACER:  drop function public.registrar_correo(text, text, text, boolean, text);  drop table public.correos;   (borra los correos guardados: expórtalos antes)
 
--- ===== 36. Permisos de tabla: quitar TRUNCATE, REFERENCES y TRIGGER a anon y authenticated =====
+-- ===== 36. Permisos de tabla: quitar TRUNCATE, REFERENCES y TRIGGER a anon y authenticated, y UPDATE y DELETE a anon =====
 -- Supabase da por defecto a anon y authenticated todos los permisos de tabla (incluidos TRUNCATE, REFERENCES y TRIGGER). El sitio no usa ninguno:
 -- la API solo hace SELECT, INSERT, UPDATE y DELETE, y eso lo siguen controlando las políticas de RLS (que NO frenan a TRUNCATE: con este permiso,
 -- cualquier sesión autenticada podría vaciar una tabla si tuviera acceso directo a la base). Las funciones del sitio son security definer (corren como el
 -- dueño) y el admin trabaja con SELECT/INSERT/UPDATE/DELETE, así que nada de eso cambia. Los triggers y las llaves foráneas existentes siguen funcionando:
 -- TRIGGER y REFERENCES solo se piden al CREARLOS, no al ejecutarlos.
--- No toca SELECT, INSERT, UPDATE ni DELETE, ni los permisos por columna, ni service_role, ni las tablas de los esquemas auth o storage.
+-- A anon también se le quitan UPDATE y DELETE (la 29d ya lo pedía, pero en producción siguen: ediciones, eventos, metricas, negocios y resenas). El sitio nunca
+-- actualiza ni borra sin sesión (todo PATCH/DELETE lo hace la administradora o el propietario autenticado, o una función security definer) y no existe
+-- ninguna política de UPDATE/DELETE para anon: hoy solo RLS los frena; así quedan sin permiso además de sin política.
+-- No toca SELECT ni INSERT, ni UPDATE/DELETE de authenticated (el admin los usa), ni los permisos por columna, ni service_role, ni las tablas de los esquemas auth o storage.
 -- ENSAYO 1 (solo lee; ejecútalo ANTES de la sección): lista lo que se quitaría
 --   select grantee, table_name, privilege_type from information_schema.role_table_grants
---    where table_schema = 'public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER') order by 1, 2, 3;
+--    where table_schema = 'public' and ((grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER')) or (grantee = 'anon' and privilege_type in ('UPDATE','DELETE'))) order by 1, 2, 3;
 -- ENSAYO 2 (no deja nada): ejecuta  BEGIN;  esta sección completa  y al final  ROLLBACK;
 -- RESPALDO: la sección guarda lo que existía en public.respaldo_grants_36 (solo la administradora la ve) antes de quitarlo.
 -- DESHACER: está al final de la sección.
@@ -901,8 +904,9 @@ revoke all on public.respaldo_grants_36 from public, anon, authenticated;
 insert into public.respaldo_grants_36 (grantee, tabla, privilege_type)
 select g.grantee, g.table_name, g.privilege_type
   from information_schema.role_table_grants g
- where g.table_schema = 'public' and g.grantee in ('anon', 'authenticated') and g.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')
-   and g.table_name <> 'respaldo_grants_36'
+ where g.table_schema = 'public' and g.table_name <> 'respaldo_grants_36'
+   and ((g.grantee in ('anon', 'authenticated') and g.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER'))
+        or (g.grantee = 'anon' and g.privilege_type in ('UPDATE', 'DELETE')))
 on conflict do nothing;
 
 -- Después se quitan, tabla por tabla (tablas y vistas de public). Idempotente: quitar un permiso que ya no está no hace nada.
@@ -912,18 +916,21 @@ begin
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where n.nspname = 'public' and c.relkind in ('r', 'p', 'v') and c.relname <> 'respaldo_grants_36' loop
     execute format('revoke truncate, references, trigger on public.%I from anon, authenticated', t.relname);
+    execute format('revoke update, delete on public.%I from anon', t.relname);
   end loop;
 end $$;
 
 -- Las tablas que se creen después tampoco los traerán (para el rol que corre este script; en el editor de Supabase es postgres).
 alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;
+alter default privileges in schema public revoke update, delete on tables from anon;
 
 -- Comprobación (debe devolver 0 filas):
 --   select grantee, table_name, privilege_type from information_schema.role_table_grants
---    where table_schema = 'public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER');
+--    where table_schema = 'public' and ((grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER')) or (grantee = 'anon' and privilege_type in ('UPDATE','DELETE')));
 -- DESHACER (vuelve a poner exactamente lo respaldado; el respaldo se conserva):
 --   do $$ declare r record; begin
 --     for r in select grantee, tabla, privilege_type from public.respaldo_grants_36 loop
 --       execute format('grant %s on public.%I to %I', r.privilege_type, r.tabla, r.grantee); end loop; end $$;
 --   alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated;
+--   alter default privileges in schema public grant update, delete on tables to anon;
 --   (y si ya no lo necesitas:  drop table public.respaldo_grants_36;)
