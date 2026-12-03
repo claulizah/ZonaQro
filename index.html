@@ -1810,13 +1810,20 @@ const hayCrm = A => !!(A.neg && A.neg.length && ("ultimo_contacto" in A.neg[0]))
 const hoyMes = () => hoyISO().slice(0, 7);
 const ultRep = b => b.ultimo_reporte || (() => { try{ return localStorage.getItem("zq_rep_" + b.id) || ""; }catch(e){ return ""; } })();
 function metPorNegocio(A){
-  const o = {}, k = {vista:"v", wa:"w", web:"web", cupon:"c"};
-  (A.met || []).forEach(m => { if(!k[m.tipo]) return; (o[m.ref] = o[m.ref] || {v:0, w:0, web:0, c:0})[k[m.tipo]] += m.n; });
+  const o = {}, k = {vista:"v", wa:"w", web:"web", cupon:"c"}, d7 = isoDias(6); // 7 días = hoy y los 6 anteriores; no hace falta SQL: A.met ya trae 30 días
+  (A.met || []).forEach(m => { if(!k[m.tipo]) return; const x = (o[m.ref] = o[m.ref] || {v:0, w:0, web:0, c:0, v7:0, w7:0}); x[k[m.tipo]] += m.n; if(m.dia >= d7){ if(m.tipo === "vista") x.v7 += m.n; else if(m.tipo === "wa") x.w7 += m.n; } });
   return o;
+}
+/* Resumen corto de la semana para mandar a mano (se copia; nada sale solo). Sin promesas ni precios. */
+function msgSemanal(x){
+  const pl = (k, u, p) => k + " " + (k === 1 ? u : p);
+  const sem = ["• " + pl(x.v7, "vista", "vistas") + " a tu ficha", "• " + (x.w7 ? pl(x.w7, "persona te escribió", "personas te escribieron") + " por WhatsApp" : "Nadie te escribió por WhatsApp esta semana")].join("\n");
+  return "Hola, buen día 👋. Te cuento cómo le fue a " + x.b.nombre + " en ZonaQro esta semana:\n\n" + sem + "\n\nEn los últimos 30 días: " + pl(x.v, "vista", "vistas") + " y " + pl(x.w, "mensaje", "mensajes") + " por WhatsApp.\n\n" +
+    (x.v7 || x.w7 ? "¡Gracias por ser parte de ZonaQro! 🙌" : "Si quieres, te ayudo a mejorar tu ficha (fotos, horario) para que más gente te encuentre. ¿Te late? 😊");
 }
 function reportesDe(A){
   const M = metPorNegocio(A);
-  return A.neg.filter(b => b.estado === "aprobado" && !b.referencia && b.whatsapp).map(b => Object.assign({b}, M[b.id] || {v:0, w:0, web:0, c:0})).filter(x => x.v || x.w).sort((a, b) => b.w - a.w || b.v - a.v);
+  return A.neg.filter(b => b.estado === "aprobado" && !b.referencia && b.whatsapp).map(b => Object.assign({b}, M[b.id] || {v:0, w:0, web:0, c:0, v7:0, w7:0})).filter(x => x.v || x.w).sort((a, b) => b.w - a.w || b.v - a.v);
 }
 function duplicadosDe(A){
   const norm = t => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
@@ -1829,11 +1836,14 @@ function adminReportes(A){
   const lista = reportesDe(A), crm = hayCrm(A);
   if(!A.met) return '<div class="empty">Aún no hay estadísticas. Corre la sección 10 de supabase.sql.</div>';
   const pend = lista.filter(x => (ultRep(x.b) || "").slice(0, 7) !== hoyMes()).length;
-  return `<p class="muted" style="max-width:66ch">Negocios con visitas o clics en los últimos 30 días. Al tocar "Enviar reporte" se abre WhatsApp con el mensaje y queda marcado como enviado este mes${crm ? "" : " (en este navegador; corre la sección 16 de supabase.sql para guardarlo en la base)"}.</p>
+  return `<p class="muted" style="max-width:66ch">Negocios con visitas o clics en los últimos 30 días (7 d = hoy y los 6 días anteriores). "Copiar resumen" copia un texto corto de la semana para mandarlo tú a mano. Al tocar "Enviar reporte" se abre WhatsApp con el mensaje y queda marcado como enviado este mes${crm ? "" : " (en este navegador; corre la sección 16 de supabase.sql para guardarlo en la base)"}.</p>
     <div class="notice">Por enviar este mes: <b>${pend}</b> de ${lista.length}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Negocio</th><th class="num">Vistas</th><th class="num">WhatsApp</th><th>Último reporte</th><th></th></tr></thead><tbody>${lista.length ? lista.map(x => { const u = ultRep(x.b); return `<tr><td>${esc(x.b.nombre)}</td><td class="num">${x.v}</td><td class="num">${x.w}</td><td data-repc="${esc(x.b.id)}">${u ? esc(u) : "—"}</td><td><a class="btn sm wa" target="_blank" rel="noopener" data-rep="${esc(x.b.id)}" href="${waTexto(esc(x.b.whatsapp), msgReporte(x))}">${(u || "").slice(0, 7) === hoyMes() ? "Enviar otra vez" : "Enviar reporte"}</a></td></tr>`; }).join("") : '<tr><td colspan="5">Todavía no hay negocios con visitas.</td></tr>'}</tbody></table></div>`;
+    <div class="tbl-wrap"><table><thead><tr><th>Negocio</th><th class="num">Vistas 7 d</th><th class="num">Vistas 30 d</th><th class="num">WhatsApp 7 d</th><th class="num">WhatsApp 30 d</th><th>Último reporte</th><th></th></tr></thead><tbody>${lista.length ? lista.map(x => { const u = ultRep(x.b); return `<tr><td>${esc(x.b.nombre)}</td><td class="num">${x.v7}</td><td class="num">${x.v}</td><td class="num">${x.w7}</td><td class="num">${x.w}</td><td data-repc="${esc(x.b.id)}">${u ? esc(u) : "—"}</td><td><a class="btn sm wa" target="_blank" rel="noopener" data-rep="${esc(x.b.id)}" href="${waTexto(esc(x.b.whatsapp), msgReporte(x))}">${(u || "").slice(0, 7) === hoyMes() ? "Enviar otra vez" : "Enviar reporte"}</a> <button type="button" class="btn sm ghost" data-copres="${esc(x.b.id)}">Copiar resumen</button></td></tr>`; }).join("") : '<tr><td colspan="7">Todavía no hay negocios con visitas.</td></tr>'}</tbody></table></div>`;
 }
 document.addEventListener("click", async e => {
+  const cp = e.target.closest("[data-copres]");
+  if(cp){ const x = reportesDe(estado.admin).find(y => y.b.id === cp.dataset.copres); if(!x) return; const t = msgSemanal(x);
+    try{ await navigator.clipboard.writeText(t); toast("Resumen copiado"); }catch(err){ prompt("Copia el resumen:", t); } return; }
   const a = e.target.closest("[data-rep]"); if(!a) return;
   const id = a.dataset.rep, hoy = hoyISO(), c = document.querySelector('[data-repc="' + id + '"]');
   if(c) c.textContent = hoy;
