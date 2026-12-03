@@ -705,6 +705,13 @@ let segFiltro = "";
 /* Interés declarado al registrarse ("¿Qué te serviría más?"): solo lo ve la administradora */
 const INTERES = {sitio_web:"Sitio web o tienda en línea", whatsapp_business:"WhatsApp Business bien configurado", nada:"Nada por ahora"};
 const interesDe = b => (Array.isArray(b.interes) ? b.interes : []).filter(x => INTERES[x]);
+/* Mensaje de WhatsApp para cada negocio del seguimiento (con su nombre; sin promesas, precios ni mimx; con salida fácil). Se abre en WhatsApp: no cambia el estado solo. */
+const msgSeguimiento = b => b.seguimiento === "ficha_completa"
+  ? "Hola, buen día 👋. Soy de ZonaQro: la ficha de " + b.nombre + " ya quedó completa, gracias por ser parte. Si algo cambia, avísame por aquí."
+  : b.seguimiento === "sin_contactar"
+    ? "Hola, buen día 👋. Soy de ZonaQro. Gracias por registrar " + b.nombre + ". ¿Te ayudo a dejar tu ficha completa? Si prefieres que no te escriba, dime y no vuelvo a hacerlo."
+    : "Hola, buen día 👋. Te escribo de ZonaQro por " + b.nombre + ": ¿pudiste ver tu ficha? Si algo no cuadra o quieres cambiarlo, aquí te ayudo.";
+const botonSegWa = b => /^\d{10}$/.test(b.whatsapp || "") ? `<a class="btn sm wa" style="min-height:44px" data-segwa="${esc(b.id)}" href="${esc(waTexto(b.whatsapp, msgSeguimiento(b)))}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp a ${esc(b.nombre)}">WhatsApp</a>` : "—";
 function adminSeguimiento(A){
   if(!A.neg.length || !("seguimiento" in A.neg[0])) return '<div class="notice err">Falta correr la <b>sección 28</b> de supabase.sql en Supabase para guardar el estado de seguimiento.</div>';
   const lista = A.neg.filter(b => b.estado === "aprobado" && !b.referencia).sort((a, b) => Object.keys(SEG).indexOf(a.seguimiento) - Object.keys(SEG).indexOf(b.seguimiento) || a.nombre.localeCompare(b.nombre));
@@ -713,8 +720,8 @@ function adminSeguimiento(A){
   return `<p class="muted" style="max-width:66ch">Cambia el estado de cada negocio con el menú. Solo lo ves tú. "Enlace enviado" se marca solo cuando mandas el enlace desde <b>Pedir datos</b>.</p>
     <p class="meta" id="resumen-interes"><b>Qué les serviría más</b> (respuestas del registro): ${Object.entries(INTERES).map(([k, t]) => esc(t) + " " + resp(k)).join(" · ")} · Sin respuesta ${sinResp}</p>
     <div class="tabs" role="group" aria-label="Filtrar por estado"><button class="chip" data-segf="" aria-pressed="${!segFiltro}">Todos <small>${lista.length}</small></button>${Object.entries(SEG).map(([k, t]) => `<button class="chip" data-segf="${k}" aria-pressed="${segFiltro === k}">${t} <small>${cuenta(k)}</small></button>`).join("")}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Negocio</th><th>Zonas</th><th class="num">Ficha</th><th>Le serviría</th><th>Estado</th><th>Último contacto</th></tr></thead><tbody>
-    ${ver.map(b => `<tr><td>${esc(b.nombre)}</td><td>${esc((b.zonas || []).join(", "))}</td><td class="num">${compDe(b).n}/3</td><td>${interesDe(b).map(x => esc(INTERES[x])).join(" · ") || "—"}</td><td><select data-seg="${esc(b.id)}" style="min-width:10.5rem;min-height:44px" aria-label="Estado de ${esc(b.nombre)}">${Object.entries(SEG).map(([k, t]) => `<option value="${k}"${b.seguimiento === k ? " selected" : ""}>${t}</option>`).join("")}</select></td><td>${esc(b.ultimo_contacto || "—")}</td></tr>`).join("") || '<tr><td colspan="6">Ningún negocio en este estado.</td></tr>'}
+    <div class="tbl-wrap"><table><thead><tr><th>Negocio</th><th>Zonas</th><th class="num">Ficha</th><th>Le serviría</th><th>Estado</th><th>Último contacto</th><th>WhatsApp</th></tr></thead><tbody>
+    ${ver.map(b => `<tr><td>${esc(b.nombre)}</td><td>${esc((b.zonas || []).join(", "))}</td><td class="num">${compDe(b).n}/3</td><td>${interesDe(b).map(x => esc(INTERES[x])).join(" · ") || "—"}</td><td><select data-seg="${esc(b.id)}" style="min-width:10.5rem;min-height:44px" aria-label="Estado de ${esc(b.nombre)}">${Object.entries(SEG).map(([k, t]) => `<option value="${k}"${b.seguimiento === k ? " selected" : ""}>${t}</option>`).join("")}</select></td><td>${esc(b.ultimo_contacto || "—")}</td><td>${botonSegWa(b)}</td></tr>`).join("") || '<tr><td colspan="7">Ningún negocio en este estado.</td></tr>'}
     </tbody></table></div>`;
 }
 document.addEventListener("change", async e => {
