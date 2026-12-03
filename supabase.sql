@@ -924,6 +924,24 @@ end $$;
 alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;
 alter default privileges in schema public revoke update, delete on tables from anon;
 
+-- Autocomprobación: si quedó algún permiso de los que se quitan, la sección FALLA con la lista (y, en el editor de Supabase, se deshace todo). Esto cubre el caso
+-- en que REVOKE no surte efecto: REVOKE solo quita lo que otorgó el propio rol que lo ejecuta o su dueño; si otro rol (por ejemplo supabase_admin) otorgó el
+-- permiso, o la tabla es de otro dueño, Postgres solo avisa ("no privileges could be revoked") y el editor lo oculta. Se lee de pg_class.relacl, que ve todo.
+do $$
+declare r text;
+begin
+  select string_agg(format('%s a %s en %s (otorgado por %s, dueño %s)', a.privilege_type, g.rolname, c.relname, o.rolname, w.rolname), '; ' order by c.relname, g.rolname, a.privilege_type) into r
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+    join pg_roles w on w.oid = c.relowner
+    cross join lateral aclexplode(c.relacl) a
+    join pg_roles g on g.oid = a.grantee
+    join pg_roles o on o.oid = a.grantor
+   where c.relkind in ('r', 'p', 'v') and c.relname <> 'respaldo_grants_36' and g.rolname in ('anon', 'authenticated')
+     and ((a.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')) or (g.rolname = 'anon' and a.privilege_type in ('UPDATE', 'DELETE')));
+  if r is not null then raise exception 'La sección 36 no pudo quitar: %', r; end if;
+end $$;
+
 -- Comprobación (debe devolver 0 filas):
 --   select grantee, table_name, privilege_type from information_schema.role_table_grants
 --    where table_schema = 'public' and ((grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER')) or (grantee = 'anon' and privilege_type in ('UPDATE','DELETE')));
