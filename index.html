@@ -202,6 +202,7 @@ img.avatar{display:block;object-fit:cover;background:var(--chip)}
 .hrow{display:grid;grid-template-columns:62px minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center}
 .hrow input[type=time]{padding:8px 6px;font-size:.88rem;min-width:0}
 .hrow input:disabled{opacity:.4}
+@media (max-width:420px){.hrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.hrow>label{grid-column:1/-1}.ep-dia{flex-wrap:wrap}.ep-dia label.dn{flex:1 0 100%}.ep-dia input[type=time]{flex:1 1 90px;padding:8px 6px}} /* en pantallas angostas el día va arriba y las horas debajo, con ancho para «09:00 AM» */
 .hsep{color:var(--muted);font-size:.85rem}
 .hpre{display:flex;gap:6px;flex-wrap:wrap}
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -1290,7 +1291,7 @@ function cierraHoy(b){ // "Cierra 6:00 pm" cuando el horario de hoy lo permite; 
 const negMini = (b, nota) => `<a class="ev-row neg-row" href="#n-${esc(enlaceNeg(b))}">${avatarHtml(b)}<div><strong>${esc(nombreTarjeta(b.nombre))}</strong><small>${esc(catNombre(b.categoria))} · ${zonasTxt(b)}</small>${nota ? `<small class="nota">${esc(nota)}</small>` : ""}</div></a>`;
 function bloquesPortada(fav){
   const zona = estado.f.zona ? nombreFiltro(estado.f.zona) : "Todas las zonas";
-  const finde = eventos().filter(e => esFinde(e) && e.fecha >= hoyISO() && evEnZona(e)), /* un evento que empezó antes de hoy (aunque siga en curso) no sale aquí con su fecha pasada; sigue en la agenda */ nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
+  const finde = eventos().filter(e => esFinde(e) && (e.fecha >= hoyISO() || (e.fecha_fin || e.fecha) >= sabEsta()) && evEnZona(e)), /* en curso solo si dura hasta el fin de semana; sale con su rango (30 nov – 4 dic) */ nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
   const abiertos = ordenar(negocios().filter(b => !b.referencia && horariosDe(b) && enZona(b) && abiertoAhora(b)), fav);
   const bloque = (titulo, link, cuerpo) => `<section class="bloque"><div class="sec-head"><div><h2>${titulo}</h2><p class="muted">${esc(zona)}</p></div>${link}</div><div class="lista">${cuerpo}</div></section>`;
   const b = [];
@@ -2545,6 +2546,7 @@ function vRecomendar(){
       <label class="fld" for="rc-z">Zona<select id="rc-z"><option value="">Elige…</option>${MACROS.map(m => `<optgroup label="${m.nombre}">${m.zonas.map(z => `<option>${z}</option>`).join("")}</optgroup>`).join("")}<option value="otra">Otra zona</option></select></label>
       <label class="fld" for="rc-o" id="rc-ol" hidden>¿Cuál zona?<input id="rc-o" type="text" maxlength="40" placeholder="Ej. San Pedro Mártir"></label>
       <label class="fld" for="rc-d">¿Qué hace y por qué lo recomiendas? (opcional)<textarea id="rc-d" maxlength="200"></textarea></label>
+      <p class="muted" style="font-size:.85rem">Al enviar, aceptas el <a href="#privacidad">aviso de privacidad</a>: usamos ese teléfono solo para invitar a este negocio y lo borramos si lo pide.</p>
       <div id="rc-err" class="notice err" hidden></div>
       <div><button class="btn" type="submit">Enviar recomendación</button></div>
       <p class="muted" style="font-size:.85rem">Se abre WhatsApp con tu mensaje listo para enviarlo a ZonaQro. No compartimos tus datos con el negocio.</p>
@@ -2635,7 +2637,13 @@ function enviarRapido(){
   const fila = {id, nombre:nom, categoria:cat, tipo, zonas:[zona], whatsapp:wa, descripcion:""};
   enviar("negocios", fila, () => { estado.solicitudes.push(fila); guardar("zq_solicitudes", estado.solicitudes); }, vRegistrar, box);
 }
-document.addEventListener("submit", e => { if(e.target.id === "fRapido"){ e.preventDefault(); enviarRapido(); } });
+/* Red de seguridad: si algo inesperado truena al enviar un formulario, la persona lo ve (y lo que escribió sigue ahí) en vez de que no pase nada */
+function falloEnvio(idErr, btnSel, quien){ return err => {
+  try{ if(quien === "registro") metrica("registro_error", "otro"); console.error(err); }catch(e){}
+  const box = document.getElementById(idErr); if(box){ box.hidden = false; box.textContent = "No pudimos enviar. Lo que escribiste sigue aquí: intenta otra vez, o escríbenos por WhatsApp y te ayudamos."; }
+  const b = document.querySelector(btnSel); if(b){ b.disabled = false; if(/Subiendo/.test(b.textContent)) b.textContent = "Enviar solicitud"; }
+}; }
+document.addEventListener("submit", e => { if(e.target.id === "fRapido"){ e.preventDefault(); try{ enviarRapido(); }catch(err){ falloEnvio("q-err", "#fRapido button[type=submit]", "registro")(err); } } });
 document.addEventListener("click", e => { // "Regístrate gratis" lleva al formulario corto de la misma página
   const t = e.target.closest("[data-ir]"); if(!t) return;
   const el = document.getElementById(t.dataset.ir); if(!el) return;
@@ -2710,7 +2718,8 @@ const inicioEv = e => e.fecha < hoyISO() ? hoyISO() : e.fecha; // un evento de v
 function eventoMini(e){
   const dia = +e.fecha.slice(8), mes = MESES.at(+e.fecha.slice(5,7) - 1);
   const sem = new Date(e.fecha + "T12:00:00").toLocaleDateString("es-MX", {weekday:"short"});
-  return `<a class="ev-row" href="#eventos"><div class="f" aria-label="${dia} de ${mes}"><b>${dia}</b><span>${mes}</span></div><div><strong>${esc(e.titulo)}</strong><small>${esc(sem)}, ${esc(e.hora)} · ${esc(e.zona)}</small></div></a>`;
+  const rango = e.fecha_fin && e.fecha_fin > e.fecha, cuando = rango ? (e.fecha < hoyISO() ? "En curso · " : "") + rangoEv(e) : sem; // un evento de varios días muestra su rango y, si ya empezó, que está en curso
+  return `<a class="ev-row" href="#eventos"><div class="f" aria-label="${rango ? esc(rangoEv(e)) : dia + " de " + mes}"><b>${dia}</b><span>${mes}</span></div><div><strong>${esc(e.titulo)}</strong><small>${esc(cuando)}, ${esc(e.hora)} · ${esc(e.zona)}</small></div></a>`;
 }
 const DIA_S = ["dom","lun","mar","mié","jue","vie","sáb"];
 const fechaD = iso => new Date(iso + "T12:00:00");
@@ -2720,8 +2729,9 @@ const evPorConf = t => /^\s*por confirmar\s*$/i.test(t || "") || !String(t || ""
 function rangoEv(e){
   const a = e.fecha, z = e.fecha_fin && e.fecha_fin > e.fecha ? e.fecha_fin : "";
   const f = i => +i.slice(8) + " " + MESES[+i.slice(5,7) - 1];
-  return z ? "Del " + f(a) + " al " + f(z) : f(a);
+  return z ? f(a) + " – " + f(z) : f(a); // 30 nov – 4 dic
 }
+function sabEsta(){ const hoy = hoyISO(), dow = fechaD(hoy).getDay(); return sumaDias(hoy, (dow === 0 ? 0 : 7 - dow) - 1); } // sábado de esta semana (si hoy es domingo, ayer)
 function grupoEv(e){
   const hoy = hoyISO(), d = inicioEv(e), dow = fechaD(hoy).getDay(); // 0 dom
   if(d === hoy) return "Hoy";
@@ -2752,7 +2762,7 @@ function eventoCard(e){
     <div class="ev-body">
       <div class="badges"><span class="badge b-tipo">${TIPOS_EV[e.tipo] || "Evento"}</span>${precio}${e.destacado ? '<span class="badge b-promo">Evento destacado</span>' : ""}</div>
       <h3>${esc(e.titulo)}</h3>
-      <div class="ev-meta"><span>${esc(rango ? rangoEv(e) : sem.charAt(0).toUpperCase() + sem.slice(1) + " " + dia)}${hora}</span><span>${esc(e.lugar)} · ${esc(e.zona)}</span></div>
+      <div class="ev-meta"><span>${esc(rango ? (e.fecha < hoyISO() ? "En curso · " : "") + rangoEv(e) : sem.charAt(0).toUpperCase() + sem.slice(1) + " " + dia)}${hora}</span><span>${esc(e.lugar)} · ${esc(e.zona)}</span></div>
       ${e.descripcion ? `<p style="font-size:.93rem;color:var(--ink-soft)">${esc(e.descripcion)}</p>` : ""}
       <div class="ev-foot">${org}
         <a class="meta" href="${esc(calLink(e))}" target="_blank" rel="noopener">Agregar a mi calendario</a>
@@ -2824,7 +2834,14 @@ function vRegEvento(enviado){
 let T_FORM = Date.now();
 const motivoBot = idHp => ((document.getElementById(idHp) || {}).value) ? "trampa" : (Date.now() - T_FORM) < 2500 ? "rapido" : "";
 /* Cada envío descartado se cuenta en métricas (envio_descartado) para detectar falsos positivos en el tablero. */
-function descartarEnvio(formulario, motivo, vista){ metrica("envio_descartado", formulario + ":" + motivo); app.innerHTML = vista(true); window.scrollTo(0,0); }
+function descartarEnvio(formulario, motivo, vista){
+  metrica("envio_descartado", formulario + ":" + motivo);
+  if(motivo === "rapido"){ // una persona real que tocó Enviar muy pronto no ve un «gracias» falso: se le pide un momento y conserva lo que escribió
+    const box = document.getElementById(formulario === "evento" ? "e-err" : document.getElementById("fRapido") ? "q-err" : "r-err");
+    if(box){ box.hidden = false; box.textContent = "Un momento: espera un par de segundos y vuelve a tocar Enviar. Lo que escribiste sigue aquí."; box.scrollIntoView({block:"nearest"}); return; }
+  }
+  app.innerHTML = vista(true); window.scrollTo(0,0);
+}
 function enviarEvento(){
   const v = id => document.getElementById(id).value.trim();
   const err = [];
@@ -2878,7 +2895,7 @@ document.addEventListener("click", e => {
   if(e.target.closest("[data-cerrar]")){ try{ dlg.close(); }catch(err){ dlg.removeAttribute("open"); } }
   else if(e.target === dlg){ try{ dlg.close(); }catch(err){ dlg.removeAttribute("open"); } }
 });
-document.addEventListener("submit", e => { if(e.target.id === "fEv"){ e.preventDefault(); enviarEvento(); } });
+document.addEventListener("submit", e => { if(e.target.id === "fEv"){ e.preventDefault(); try{ enviarEvento(); }catch(err){ falloEnvio("e-err", "#fEv button[type=submit]", "evento")(err); } } });
 
 document.addEventListener("submit", async e => {
   if(e.target.id !== "fLogin") return;
@@ -3138,7 +3155,7 @@ document.addEventListener("click", e => {
 
 document.addEventListener("submit", e => {
   if(e.target.id === "fBuscar"){ e.preventDefault(); estado.f = {q:document.getElementById("q").value, zona:estado.f.zona, cat:"", tipo:""}; irA("#directorio"); }
-  if(e.target.id === "fReg"){ e.preventDefault(); enviarRegistro(); }
+  if(e.target.id === "fReg"){ e.preventDefault(); enviarRegistro().catch(falloEnvio("r-err", "#fReg button[type=submit]", "registro")); }
   if(e.target.id === "fRec"){
     e.preventDefault();
     const v = id => (document.getElementById(id).value || "").trim(), er = document.getElementById("rc-err");
