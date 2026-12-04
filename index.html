@@ -293,6 +293,7 @@ dl.info dd{margin:0;min-width:0}
 .reclu .btn.ghost{background:var(--surface)}
 @media (max-width:640px){.reclu>div:last-child{width:100%}.reclu>div:last-child .btn{flex:1}}
 .mimx{background:var(--soft-agave);border-radius:var(--r);padding:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+@media (max-width:520px){.mimx{flex-direction:column;align-items:flex-start}} /* título, subtítulo y botón con la misma alineación a la izquierda */
 .back{font-weight:600;color:var(--agave);text-decoration:none;font-size:.92rem}
 
 /* formulario */
@@ -1289,7 +1290,7 @@ function cierraHoy(b){ // "Cierra 6:00 pm" cuando el horario de hoy lo permite; 
 const negMini = (b, nota) => `<a class="ev-row neg-row" href="#n-${esc(enlaceNeg(b))}">${avatarHtml(b)}<div><strong>${esc(nombreTarjeta(b.nombre))}</strong><small>${esc(catNombre(b.categoria))} · ${zonasTxt(b)}</small>${nota ? `<small class="nota">${esc(nota)}</small>` : ""}</div></a>`;
 function bloquesPortada(fav){
   const zona = estado.f.zona ? nombreFiltro(estado.f.zona) : "Todas las zonas";
-  const finde = eventos().filter(e => esFinde(e) && evEnZona(e)), nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
+  const finde = eventos().filter(e => esFinde(e) && e.fecha >= hoyISO() && evEnZona(e)), /* un evento que empezó antes de hoy (aunque siga en curso) no sale aquí con su fecha pasada; sigue en la agenda */ nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
   const abiertos = ordenar(negocios().filter(b => !b.referencia && horariosDe(b) && enZona(b) && abiertoAhora(b)), fav);
   const bloque = (titulo, link, cuerpo) => `<section class="bloque"><div class="sec-head"><div><h2>${titulo}</h2><p class="muted">${esc(zona)}</p></div>${link}</div><div class="lista">${cuerpo}</div></section>`;
   const b = [];
