@@ -293,6 +293,7 @@ dl.info dd{margin:0;min-width:0}
 .reclu .btn.ghost{background:var(--surface)}
 @media (max-width:640px){.reclu>div:last-child{width:100%}.reclu>div:last-child .btn{flex:1}}
 .mimx{background:var(--soft-agave);border-radius:var(--r);padding:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+@media (max-width:520px){.mimx{flex-direction:column;align-items:flex-start}} /* título, subtítulo y botón con la misma alineación a la izquierda */
 .back{font-weight:600;color:var(--agave);text-decoration:none;font-size:.92rem}
 
 /* formulario */
@@ -450,6 +451,7 @@ const MACROS = [
   {id:"otras", nombre:"Otras zonas", zonas:["El Campanario"]}
 ];
 const ZONA_OTRA = "Otra zona de Querétaro";
+const MAX_ZONAS = 6; // tope que acepta la base (negocios_zonas_check)
 const ZONA_TODO = "Todo Querétaro"; // negocios a domicilio o con entrega en toda la ciudad: salen en cualquier zona
 const ZONAS_NORTE = MACROS[0].zonas;
 const ZONAS = MACROS.reduce((a, m) => a.concat(m.zonas), []).concat([ZONA_OTRA, ZONA_TODO]);
@@ -639,8 +641,8 @@ function enviar(tabla, fila, local, vista, box){
       else if(tabla === "negocios") metrica("registro_error", /zonas/i.test(msg) ? "zona" : /red|network|fetch|timeout/i.test(msg) ? "red" : "otro");
       box.hidden = false;
       const lk = contactoHref("Hola, no pude enviar mi registro en ZonaQro" + (fila.nombre ? " (" + fila.nombre + ")" : "") + ". ¿Me ayudas?");
-      box.innerHTML = (tope ? esc(msg) : "No pudimos enviar tu solicitud. Revisa tu conexión e intenta de nuevo.") + (lk ? ' Si sigue fallando, <a href="' + esc(lk) + '" target="_blank" rel="noopener">escríbenos por WhatsApp</a> y te ayudamos.' : "");
-      if(btn) btn.disabled = false;
+      box.innerHTML = (tope ? esc(msg) : /zonas_check/i.test(msg) ? "Elige hasta " + MAX_ZONAS + " zonas, o marca «Atiendo en todo Querétaro»." : "No pudimos enviar tu solicitud. Revisa tu conexión e intenta de nuevo.") + (lk ? ' Si sigue fallando, <a href="' + esc(lk) + '" target="_blank" rel="noopener">escríbenos por WhatsApp</a> y te ayudamos.' : "");
+      if(btn){ btn.disabled = false; if(/Subiendo/.test(btn.textContent)) btn.textContent = "Enviar solicitud"; } // si ya se habían subido las fotos, el botón no se queda en «Subiendo fotos…»
     });
 }
 /* ===== Métricas: gráfica por día y embudo de registro ===== */
@@ -1295,7 +1297,7 @@ function cierraHoy(b){ // "Cierra 6:00 pm" cuando el horario de hoy lo permite; 
 const negMini = (b, nota) => `<a class="ev-row neg-row" href="#n-${esc(enlaceNeg(b))}">${avatarHtml(b)}<div><strong>${esc(nombreTarjeta(b.nombre))}</strong><small>${esc(catNombre(b.categoria))} · ${zonasTxt(b)}</small>${nota ? `<small class="nota">${esc(nota)}</small>` : ""}</div></a>`;
 function bloquesPortada(fav){
   const zona = estado.f.zona ? nombreFiltro(estado.f.zona) : "Todas las zonas";
-  const finde = eventos().filter(e => esFinde(e) && evEnZona(e)), nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
+  const finde = eventos().filter(e => esFinde(e) && e.fecha >= hoyISO() && evEnZona(e)), /* un evento que empezó antes de hoy (aunque siga en curso) no sale aquí con su fecha pasada; sigue en la agenda */ nuevos = negocios().filter(b => esNuevo(b) && enZona(b)).sort((a, b) => String(b.alta).localeCompare(String(a.alta)));
   const abiertos = ordenar(negocios().filter(b => !b.referencia && horariosDe(b) && enZona(b) && abiertoAhora(b)), fav);
   const bloque = (titulo, link, cuerpo) => `<section class="bloque"><div class="sec-head"><div><h2>${titulo}</h2><p class="muted">${esc(zona)}</p></div>${link}</div><div class="lista">${cuerpo}</div></section>`;
   const b = [];
@@ -3305,7 +3307,8 @@ function nombreBonito(t){
 async function enviarRegistro(){
   const v = id => document.getElementById(id).value.trim();
   const tipo = tipoSel();
-  const zonas = [...document.querySelectorAll('input[name="zonas"]:checked')].map(i => i.value);
+  let zonas = [...document.querySelectorAll('input[name="zonas"]:checked')].map(i => i.value);
+  if(tipo !== "local" && zonas.includes(ZONA_TODO)) zonas = [ZONA_TODO]; // "Todo Querétaro" ya cubre las demás zonas (y la base acepta máximo 6)
   const errores = [];
   const adm0 = !!document.getElementById("fReg").dataset.admin;
   if(!v("r-nombre")) errores.push("escribe el nombre del negocio");
@@ -3314,6 +3317,7 @@ async function enviarRegistro(){
   if(!/^\d{10}$/.test(v("r-wa"))) errores.push("el WhatsApp debe tener 10 dígitos");
   if(!zonas.length) errores.push("elige al menos una zona");
   if(tipo === "local" && zonas.filter(z => z !== ZONA_TODO).length > 1) errores.push("un local físico va en una sola zona");
+  if(zonas.length > MAX_ZONAS) errores.push("elige hasta " + MAX_ZONAS + " zonas, o marca «Atiendo en todo Querétaro»");
   if(tipo === "local" && !v("r-dir")) errores.push("escribe la dirección del local");
   if(tipo === "emprendimiento" && !v("r-ent")) errores.push("cuéntanos cómo entregas");
   let horarios = {};
