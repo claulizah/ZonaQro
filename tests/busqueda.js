@@ -80,11 +80,11 @@ async function casos(browser, nombre, vp){
     ok(s.rpc.some(x => x.p_tipo === "busqueda_vacia" && x.p_ref === "submarinismo|Zibatá"), "con una zona elegida, la manda junto al texto"); await ctx.close(); }
   { console.log(" Próximamente con 'faltan X'");
     const { ctx, p } = await pagina(browser, vp, BASE, { hash: "#inicio" });
-    const t = await p.textContent(".pronto");
-    ok(/Juriquilla\s*\(faltan 2\)/.test(t), "la portada dice que a Juriquilla le faltan 2");
+    const t = await p.textContent(".pronto-d");
+    ok(/Juriquilla\s*faltan 2/.test(t), "la portada dice que a Juriquilla le faltan 2");
     ok(/Cada zona se activa con 3 negocios con ficha completa/.test(t), "explica la regla de las 3 fichas completas");
-    ok(await p.$(".pronto a[href='#registrar']") !== null, "sigue el botón de registro (no se duplicó)");
-    ok((await p.$$(".pronto")).length === 1, "hay un solo bloque 'Próximamente'"); await ctx.close(); }
+    ok(await p.$(".pronto-d a[href='#registrar']") !== null, "sigue el botón de registro (no se duplicó)");
+    ok((await p.$$(".pronto-d")).length === 1, "hay un solo bloque 'Próximamente'"); await ctx.close(); }
   { console.log(" Zona inactiva y zonas cercanas");
     const { ctx, p } = await pagina(browser, vp, BASE, { init: () => { try{ localStorage.setItem("zq_zona", JSON.stringify("Juriquilla")); }catch(e){} } });
     const aviso = await p.textContent(".notice");

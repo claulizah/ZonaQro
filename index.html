@@ -146,7 +146,7 @@ section{display:flex;flex-direction:column;gap:16px}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 
 /* categorías */
-.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .cat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;text-decoration:none;display:flex;flex-direction:column;gap:2px;cursor:pointer;text-align:left}
 .cat:hover{border-color:var(--agave)}
 .ofrece{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
@@ -283,7 +283,7 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-s
 dl.info dt{font-weight:700;color:var(--muted)}
 dl.info dd{margin:0;min-width:0}
 .phone{font-family:var(--f-mono);font-weight:700;font-size:1.05rem;user-select:all}
-.catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media (max-width:640px){.catalog{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .prod{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg);min-width:0}
 .prod .swatch{aspect-ratio:4/3;max-width:100%;border-radius:8px;display:grid;place-items:center;font-family:var(--f-display);font-weight:800;color:#fff;font-size:1.2rem}
@@ -415,13 +415,118 @@ footer a{color:var(--muted)}
   .stars label{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 }
 @media (prefers-reduced-motion:no-preference){.card,.cat,.btn{transition:border-color .15s, filter .15s}}
+
+/* ===== Portada v2 ===== */
+:root{--terra:#A8452A; --soft-terra:#FBEAE0; --terra-line:#E8BFA9; --band:#FFFFFF}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--terra:#F2A184; --soft-terra:#3A241C; --terra-line:#6E3F2E; --band:#141C17}}
+:root[data-theme="dark"]{--terra:#F2A184; --soft-terra:#3A241C; --terra-line:#6E3F2E; --band:#141C17}
+main{padding-block:14px 56px;gap:34px}
+/* C2: cabecera de una sola fila (64–72 px); en pantallas medianas y chicas los enlaces van en un menú desplegable */
+header.top{position:sticky}
+header.top .wrap{flex-wrap:nowrap;gap:10px;padding-block:0;min-height:64px}
+header.top .zsel{margin-left:auto;min-width:0}
+header.top nav.main{margin-left:0;flex-wrap:nowrap}
+header.top nav.main a{white-space:nowrap}
+.hcta,.menu-btn{display:none}
+.menu-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;align-items:center;justify-content:center;flex:none;padding:0}
+.menu-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (max-width:1040px){
+  header.top .zsel{margin-left:auto}
+  .hcta{display:inline-flex;white-space:nowrap}
+  .menu-btn{display:inline-flex}
+  header.top nav.main{display:none;position:absolute;top:100%;right:max(16px, env(safe-area-inset-right, 0px));left:auto;width:min(280px,calc(100vw - 32px));flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(10,18,13,.18)}
+  header.top nav.main.open{display:flex}
+  header.top nav.main a,header.top nav.main a:not(.cta){display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:10px;font-size:1rem}
+  header.top nav.main a.cta{display:none}
+}
+@media (max-width:420px){.hero .search{padding-left:12px}.hero .search .btn{padding:10px 14px}.hcta{display:none}header.top nav.main a.cta{display:flex;margin-top:4px;justify-content:center}}
+/* C1: portada con el título y el buscador arriba, sobre fondo verde oscuro */
+.hero{display:block;position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:22px 20px 20px;
+  background:linear-gradient(rgba(14,40,28,.84),rgba(14,40,28,.9)),var(--hero-foto,linear-gradient(135deg,#24583F,#173A2A));background-size:cover;background-position:center}
+/* Foto de Querétaro: espacio por confirmar. Para activarla basta definir --hero-foto:url(img/portada.webp) (WebP ligero, libre de derechos y con permiso). */
+.hero .eyebrow{color:#CFE5D8}
+.hero h1{font-size:clamp(1.7rem,5.2vw,2.7rem);max-width:22ch;margin-top:4px}
+.hero .search{margin-top:14px;max-width:560px;border-color:transparent}
+.hero .search input{color:#17231C}
+.hero .search input::placeholder{color:#56665B}
+.hero .btn{background:var(--agave);color:var(--agave-ink)}
+.hero .chips-q{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hero .chips-q a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.45);color:#fff;text-decoration:none;font-weight:600;font-size:.9rem;background:rgba(255,255,255,.08)}
+.hero .chips-q a:hover{background:rgba(255,255,255,.2)}
+.hero .prueba{min-height:1.5em;margin-top:12px;font-size:.92rem;font-weight:600;color:#fff}
+.hero .lead{color:#E3EEE7;font-size:1rem;margin-top:8px}
+.hero .sub{color:#CFE5D8;font-size:.85rem;font-weight:600;margin-top:6px}
+@media (max-width:640px){.hero{padding:16px 16px 16px;border-radius:16px}.hero .lead{display:none}.hero .search{margin-top:10px}}
+/* C3: zonas en mosaico, un conteo por zona; «Todo Querétaro» aparte */
+.zonas-sec .zone-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.zone-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:12px 14px;min-height:64px;background:var(--surface);border:1px solid var(--line);border-radius:14px;text-decoration:none}
+.zone-tile:hover{border-color:var(--agave)}
+.zone-tile strong{font-family:var(--f-display);font-size:1.05rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.zone-tile span{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.zone-all{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;min-height:48px;border:1.5px dashed var(--terra-line);border-radius:14px;text-decoration:none;color:var(--ink);font-weight:700;background:transparent}
+.zone-all span{font-weight:600;color:var(--muted);font-size:.85rem}
+.zone-all:hover{border-color:var(--terra)}
+@media (max-width:420px){.zonas-sec .zone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zone-tile{padding:10px 10px}.zone-tile strong{font-size:.93rem}}
+/* C4: próximas zonas, cerradas por defecto */
+details.pronto-d{border:1px dashed var(--line);border-radius:14px;background:transparent;padding:0}
+details.pronto-d>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 16px;font-weight:700}
+details.pronto-d>summary::-webkit-details-marker{display:none}
+details.pronto-d>summary::after{content:"+";font-size:1.3rem;color:var(--muted)}
+details.pronto-d[open]>summary::after{content:"–"}
+details.pronto-d .pd-in{padding:0 16px 14px;display:flex;flex-direction:column;gap:10px}
+details.pronto-d .chips-p{display:flex;flex-wrap:wrap;gap:8px}
+.chip-p{display:inline-flex;gap:6px;align-items:baseline;padding:6px 12px;border-radius:999px;background:var(--chip);font-size:.88rem;font-weight:600}
+.chip-p small{color:var(--muted);font-weight:600}
+/* C5: acento cálido para promos, eventos y etiquetas; el verde queda para las acciones principales */
+.b-promo,.b-new,.b-cupon{background:var(--soft-terra);color:var(--terra)}
+.ev-row .f{background:var(--soft-terra);color:var(--terra)}
+.promos-franja{background:var(--soft-terra);border-color:var(--terra-line)}
+.promos-franja .sec-head h2{color:var(--terra)}
+.tag-finde{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--terra);margin-bottom:2px}
+.neg-row small.nota{color:var(--terra)}
+.sec-head a{color:var(--ink);white-space:nowrap;margin-left:auto;font-size:.92rem;text-underline-offset:3px}
+.sec-head a::after{content:" →";color:var(--terra)}
+.sec-head a.btn::after{content:none}
+/* C9: fondos alternados */
+main>section.alt{background:var(--band);border:1px solid var(--line);border-radius:20px;padding:20px 18px}
+@media (max-width:640px){main>section.alt{padding:16px 14px}}
+.ev-lista{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:760px){.ev-lista{grid-template-columns:minmax(0,1fr)}}
+.ev-lista .ev-row{align-items:center;padding:12px}
+.ev-lista .ev-row .f{width:56px;padding:8px 0}
+.ev-lista .ev-row .f b{font-size:1.45rem}
+.tres-bloques{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+/* C7: tarjetas de negocio */
+.card-top .avatar{width:72px;height:72px;border-radius:16px;font-size:1.5rem}
+.card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;hyphens:none;line-height:1.2}
+/* C8: categorías, 4 por fila, íconos del mismo estilo */
+.cats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cat{align-items:center;text-align:center;padding:12px 6px;gap:6px}
+.cat .cat-ico{width:46px;height:46px;border-radius:50%;margin:0;background:var(--soft-agave);color:var(--agave)}
+.cat .cat-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cat strong{font-size:.9rem;line-height:1.2;overflow-wrap:normal;hyphens:none}
+.cat span{display:none}
+@media (max-width:640px){.cats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cats .cat:last-child:nth-child(odd){grid-column:auto}.cat{padding:10px 2px}.cat .cat-ico{width:40px;height:40px}.cat strong{font-size:.72rem}}
+/* C10: pie en columnas */
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2.7fr);gap:20px 28px;align-items:start}
+footer .fbrand{display:flex;flex-direction:column;gap:4px}
+footer .fbrand b{font-family:var(--f-display);font-size:1.15rem;color:var(--ink)}
+footer .flinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+footer .flinks>div{display:flex;flex-direction:column;gap:0}
+footer .fh{font-size:.75rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin:0 0 4px}
+footer .flinks a{padding:0;min-height:44px;display:inline-flex;align-items:center}
+@media (max-width:640px){footer .wrap{grid-template-columns:minmax(0,1fr)}footer .flinks{gap:8px}footer .flinks a{font-size:.84rem}}
+/* C11: ayudas del formulario */
+.hint{display:block;font-size:.82rem;color:var(--muted);font-weight:500;margin-top:4px}
 </style>
 
 <div class="demo" id="demoBar" hidden><div class="wrap">Versión de prueba: todos los negocios, teléfonos y cupones son ejemplos.</div></div>
 <header class="top"><a class="skip" href="#app" onclick="event.preventDefault();document.getElementById('app').focus()">Saltar al contenido</a><div class="wrap">
   <a class="logo" href="#inicio" aria-label="ZonaQro, inicio"><img class="li" src="icon-128.png" alt="" width="26" height="30">Zona<b>Qro</b></a>
   <label class="zsel" title="Elige tu zona para ver primero sus negocios, promos y eventos"><span class="zlbl">Mi zona</span><select id="miZona" aria-label="Mi zona: elige tu zona para ver sus negocios, promos y eventos"></select></label>
-  <nav class="main" aria-label="Principal">
+  <a class="btn sm hcta" href="#registrar" aria-label="Registra tu negocio">Registrar</a>
+  <button type="button" class="menu-btn" id="btnMenu" aria-expanded="false" aria-controls="navMain" aria-label="Menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav class="main" id="navMain" aria-label="Principal">
     <a href="#directorio" data-nav="directorio">Directorio</a>
     <a href="#cupones" data-nav="cupones">Cupones y promos</a>
     <a href="#eventos" data-nav="eventos">Eventos</a>
@@ -433,9 +538,12 @@ footer a{color:var(--muted)}
 <main class="wrap" id="app" tabindex="-1"></main>
 
 <footer><div class="wrap">
-  <span>ZonaQro · Negocios, eventos y cupones en Querétaro</span>
-  <span class="flinks"><a href="#ayuda">Preguntas frecuentes</a><a href="#recomendar">Recomienda un negocio</a><a href="#negocios">Para negocios</a><a href="#terminos">Términos de uso</a><a href="#privacidad">Aviso de privacidad</a><span id="fContacto" style="display:contents"></span></span>
-
+  <div class="fbrand"><b>ZonaQro</b><span>Negocios, eventos y cupones en Querétaro</span></div>
+  <nav class="flinks" aria-label="Pie de página">
+    <div><p class="fh">Ayuda</p><a href="#ayuda">Preguntas frecuentes</a><a href="#recomendar">Recomienda un negocio</a><span id="fContacto" style="display:contents"></span></div>
+    <div><p class="fh">Negocios</p><a href="#negocios">Para negocios</a><a href="#registrar">Registra tu negocio</a><a href="#publicar-evento">Publica un evento</a></div>
+    <div><p class="fh">Legal</p><a href="#terminos">Términos de uso</a><a href="#privacidad">Aviso de privacidad</a></div>
+  </nav>
 </div></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 <nav class="tabbar" aria-label="Navegación principal"><a href="#inicio" data-nav="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></a><a href="#directorio" data-nav="directorio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><span>Directorio</span></a><a href="#eventos" data-nav="eventos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Eventos</span></a><a href="#cupones" data-nav="cupones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg><span>Promos</span></a><a href="#vecinos" data-nav="vecinos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M17 5a3.5 3.5 0 0 1 0 7M21.5 20c0-2.5-1.5-4.5-3.5-5.5"/></svg><span>Vecinos</span></a></nav>
@@ -1209,7 +1317,7 @@ function avisoZonaInactiva(z){
 }
 function prontoHtml(){
   const p = zonasPronto(); if(!p.length) return "";
-  return `<div class="pronto"><p class="eyebrow">Próximamente</p><p class="muted" style="font-size:.85rem;margin-bottom:4px">Cada zona se activa con ${minFichas()} negocios con ficha completa.</p><p class="muted">${p.map(m => `<b>${m.nombre}:</b> ${m.zonas.map(z => `${esc(z)} <small>(faltan ${faltanZona(z)})</small>`).join(", ")}`).join(" · ")}</p><p><a class="btn sm ghost" href="#registrar">Registra tu negocio en estas zonas</a> <a class="btn sm ghost" href="#recomendar">Recomienda un negocio</a></p></div>`;
+  return `<details class="pronto-d" id="pronto-d"><summary>Ver próximas zonas</summary><div class="pd-in"><p class="muted" style="font-size:.88rem">Cada zona se activa con ${minFichas()} negocios con ficha completa.</p>${p.map(m => `<div><p class="eyebrow" style="margin-bottom:6px">${esc(m.nombre)}</p><div class="chips-p">${m.zonas.map(z => `<span class="chip-p">${esc(z)} <small>faltan ${faltanZona(z)}</small></span>`).join("")}</div></div>`).join("")}<p><a class="btn sm ghost" href="#registrar">Registra tu negocio en estas zonas</a> <a class="btn sm ghost" href="#recomendar">Recomienda un negocio</a></p></div></details>`;
 }
 /* Casillas de zona del registro, agrupadas por macrozona */
 function zonasChecks(){
@@ -1244,7 +1352,7 @@ function envioCorto(b){
   const t = b.envio || (b.entrega || "").split(/[;.]/)[0].trim();
   return t.length > 44 ? t.slice(0,43) + "…" : t;
 }
-function nombreTarjeta(n){ n = String(n || ""); if(n === n.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(n)) n = nombreBonito(n); return n.length > 48 ? n.slice(0, 47) + "…" : n; }
+function nombreTarjeta(n){ n = String(n || ""); if(n === n.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(n)) n = nombreBonito(n); return n.length > 64 ? n.slice(0, 63).replace(/\s+\S*$/, "") + "…" : n; }
 function zonasTxt(b){
   const todo = b.zonas.includes(ZONA_TODO), zs = b.zonas.filter(x => x !== ZONA_TODO);
   if(!zs.length) return "Todo Querétaro";
@@ -1294,23 +1402,57 @@ function bloquesPortada(fav){
   const abiertos = ordenar(negocios().filter(b => !b.referencia && horariosDe(b) && enZona(b) && abiertoAhora(b)), fav);
   const bloque = (titulo, link, cuerpo) => `<section class="bloque"><div class="sec-head"><div><h2>${titulo}</h2><p class="muted">${esc(zona)}</p></div>${link}</div><div class="lista">${cuerpo}</div></section>`;
   const b = [];
-  if(finde.length) b.push(bloque("Este finde en tu zona", '<a href="#eventos" data-finde-go>Ver agenda</a>', finde.slice(0, FILAS_BLOQUE).map(eventoMini).join("")));
   if(nuevos.length >= MIN_NUEVOS) b.push(bloque("Nuevos en ZonaQro", '<a href="#directorio">Ver directorio</a>', nuevos.slice(0, FILAS_BLOQUE).map(x => negMini(x)).join("")));
   if(abiertos.length) b.push(bloque("Abierto ahora", '<a href="#directorio" data-ahora-go>' + (abiertos.length > FILAS_BLOQUE ? "Ver los " + abiertos.length : "Ver todos") + '</a>', abiertos.slice(0, FILAS_BLOQUE).map(x => negMini(x, cierraHoy(x))).join("")));
-  return {html:b.length ? `<div class="tres-bloques">${b.join("")}</div>` : "", finde:new Set(finde.slice(0, FILAS_BLOQUE))};
+  return {html:b.length ? `<div class="tres-bloques">${b.join("")}</div>` : "", finde:finde};
 }
 /* Texto de la portada: no depende de los datos, así se pinta de inmediato (LCP) mientras llegan los negocios */
-function heroTexto(){
+function heroTexto(prueba){
   return `<div>
       <p class="eyebrow">Querétaro</p>
-      <h1>Encuentra negocios, servicios y promos en tu misma zona.</h1>
-      <p class="lead">Plomeros, comida a domicilio y emprendedores de Querétaro, y seguimos sumando zonas. Escríbeles directo por WhatsApp, sin intermediarios.</p>
-      <p class="muted" style="font-weight:600">Contacto directo · Sin comisiones · La palomita marca los verificados</p>
+      <h1>Encuentra negocios, servicios y promos en tu zona.</h1>
       <form class="search" id="fBuscar" role="search">
         <input id="q" type="search" placeholder="Ej. plomero, pasteles…" aria-label="¿Qué necesitas hoy? Buscar negocios">
         <button class="btn" type="submit">Buscar</button>
       </form>
+      <div class="chips-q" aria-label="Búsquedas rápidas"><a href="#directorio" data-q="plomero">Plomeros</a><a href="#directorio" data-q-cat="gastronomia" data-q-tipo="domicilio">Comida a domicilio</a><a href="#directorio" data-q="pasteles">Pasteles</a><a href="#directorio" data-q-cat="belleza">Belleza</a></div>
+      <p class="prueba" id="prueba">${prueba || ""}</p>
+      <p class="lead">Escríbeles directo por WhatsApp, sin intermediarios y sin comisiones.</p>
     </div>`;
+}
+/* C6: línea de prueba social, solo con datos reales (negocios con ficha, zonas activas y eventos vigentes); si hay pocos, no se muestra */
+function pruebaSocial(){
+  const n = negocios().filter(b => !b.referencia).length, z = zonasVisibles().length, ev = eventos().length;
+  if(n < minFichas() || !z) return "";
+  const p = (k, a, b) => k + " " + (k === 1 ? a : b);
+  return p(n, "negocio", "negocios") + " · " + p(z, "zona", "zonas") + (ev ? " · " + p(ev, "evento", "eventos") : "");
+}
+const CAT_CORTO = {hogar:"Hogar", belleza:"Belleza", tienda:"Tiendas", profesional:"Profesionales", tecnologia:"Tecnología", deporte:"Deporte", transporte:"Transporte", cuidado:"Cuidados", construccion:"Construcción", foto:"Foto y video", fiestas:"Fiestas", mascotas:"Mascotas"};
+const SVG_CAT = {
+  gastronomia:'<path d="M7 3v7M5 3v4a2 2 0 0 0 4 0V3M7 10v11M17 3c-2 2-3 5-3 8h3v10"/>',
+  hogar:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  salud:'<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/>',
+  belleza:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>',
+  mascotas:'<circle cx="6" cy="10" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 12c-3 0-6 3-5 6 .8 2 3 2 5 1 2 1 4.2 1 5-1 1-3-2-6-5-6z"/>',
+  educacion:'<path d="M4 5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 0 2 2h13v-4"/>',
+  autos:'<path d="M3 16v-4l2-5h14l2 5v4zM3 16v3h3v-3M18 16v3h3v-3M3 12h18"/>',
+  tienda:'<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  fiestas:'<path d="M4 12h16v9H4zM3 8h18v4H3zM12 8v13M12 8S9 8 9 5.5a2 2 0 0 1 3-1.5 2 2 0 0 1 3 1.5C15 8 12 8 12 8z"/>',
+  profesional:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  tecnologia:'<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/>',
+  deporte:'<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
+  transporte:'<path d="M2 6h11v10H2zM13 10h4l4 3v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  cuidado:'<circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',
+  construccion:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>',
+  foto:'<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13.5" r="3.5"/>'
+};
+const iconoCat = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG_CAT[id] || '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'}</svg>`;
+/* C9: una sola sección de eventos (los del fin de semana primero), con la fecha bien visible */
+function seccionEventos(finde, otros){
+  const lista = finde.concat(otros.filter(e => !finde.includes(e))).slice(0, 4); if(!lista.length) return "";
+  const zona = estado.f.zona ? nombreFiltro(estado.f.zona) : "Todas las zonas";
+  const titulo = finde.length ? "Este finde en tu zona" : "Próximos eventos";
+  return `<section class="alt" id="sec-eventos"><div class="sec-head"><div><h2>${titulo}</h2><p class="muted">${esc(zona)}</p></div><a href="#eventos"${finde.length ? " data-finde-go" : ""}>Ver agenda</a></div><div class="ev-lista">${lista.map(e => eventoMini(e, finde.includes(e) ? "Este finde" : "")).join("")}</div></section>`;
 }
 function vInicio(){
   const fav = favoritos();
@@ -1324,47 +1466,45 @@ function vInicio(){
   const evCerca = !proxEv.length && !!zonaSimple(estado.f.zona);
   if(evCerca) proxEv = eventos().slice(0,4);
   const vacio = t => `<div class="empty">${t}</div>`;
-  const tres = sinNada ? {html:"", finde:new Set()} : bloquesPortada(fav);
-  proxEv = proxEv.filter(e => !tres.finde.has(e)); // lo que ya sale en "Este finde" no se repite en "Qué hacer"
+  const tres = sinNada ? {html:"", finde:[]} : bloquesPortada(fav);
+  proxEv = proxEv.filter(e => !tres.finde.includes(e)); // lo que ya sale en "Este finde" no se repite en "Qué hacer"
+  const finde = tres.finde, otros = proxEv.filter(e => e.fecha >= hoyISO()); /* un evento que empezó antes de hoy no sale aquí con su fecha pasada; sigue en la agenda */
+  const totalReal = negocios().filter(b => !b.referencia).length;
   return `
   <section class="hero">
-    ${heroTexto()}
-    ${sinNada ? `<div class="zones-board" aria-label="Estamos armando ZonaQro"><p class="eyebrow">Muy pronto</p><p style="margin:6px 0 12px">Estamos sumando los primeros negocios de tu zona. ¿Tienes uno? Sé de los primeros en aparecer, gratis.</p><a class="btn sm" href="#registrar">Registra tu negocio</a> <a class="btn sm ghost" href="#publicar-evento">Publica un evento</a></div>` : `<div class="zones-board" aria-label="Zonas">
-      <p class="eyebrow">Explora por zona</p>
-      ${zonasVisibles().map(z => `<a class="zone-row" href="#directorio" data-zona="${z}"><strong>${z}</strong><span class="zinfo"><span>${textoZona(z)}</span>${cuponesVisibles() && cuponesZona(z) ? `<span class="badge b-cupon">${cuponesZona(z)} ${cuponesZona(z) === 1 ? "cupón" : "cupones"}</span>` : ""}</span></a>`).join("")}
-      ${prontoHtml()}
-    </div>`}
+    ${heroTexto(sinNada ? "" : esc(pruebaSocial()))}
   </section>
+
+  ${sinNada ? `<section class="zonas-sec"><div class="zones-board" aria-label="Estamos armando ZonaQro"><p class="eyebrow">Muy pronto</p><p style="margin:6px 0 12px">Estamos sumando los primeros negocios de tu zona. ¿Tienes uno? Sé de los primeros en aparecer, gratis.</p><a class="btn sm" href="#registrar">Registra tu negocio</a> <a class="btn sm ghost" href="#publicar-evento">Publica un evento</a></div></section>` : `<section class="zonas-sec" aria-label="Explora por zona">
+    <div class="sec-head"><h2>Explora por zona</h2></div>
+    <div class="zone-grid">${zonasVisibles().map(z => { const t = statsZona(z).total; return `<a class="zone-row zone-tile" href="#directorio" data-zona="${esc(z)}"><strong>${esc(z)}</strong><span>${t} ${t === 1 ? "negocio" : "negocios"}</span></a>`; }).join("")}</div>
+    <a class="zone-all" href="#directorio" data-todoqro>Todo Querétaro <span>${totalReal} ${totalReal === 1 ? "negocio" : "negocios"}</span></a>
+    ${prontoHtml()}
+  </section>`}
+
+  ${sinNada ? "" : seccionEventos(finde, otros)}
 
   ${tres.html}
 
-  <section>
+  <section class="alt">
     <div class="sec-head"><h2>Categorías</h2></div>
-    <div class="cats">${catsVisibles().map(c => `<a class="cat" href="#directorio" data-cat="${c.id}" style="--cc:${(CAT_ICO[c.id] || ["", "#EAF0E7"])[1]}"><i class="cat-ico" aria-hidden="true">${(CAT_ICO[c.id] || ["📍"])[0]}</i><strong>${c.nombre}</strong><span>${c.sub}</span></a>`).join("")}</div>
+    <div class="cats">${catsVisibles().map(c => `<a class="cat" href="#directorio" data-cat="${c.id}" aria-label="${esc(c.nombre)}"><i class="cat-ico" aria-hidden="true">${iconoCat(c.id)}</i><strong>${esc(CAT_CORTO[c.id] || c.nombre)}</strong><span>${c.sub}</span></a>`).join("")}</div>
   </section>
 
-  <div class="home-cols">
   <section>
-    <div class="sec-head"><h2>${sinRecom ? "Negocios de la zona" : "Recomendados en la zona"}</h2><a href="#directorio">Ver todo el directorio</a></div>
+    <div class="sec-head"><h2>${sinRecom ? "Negocios de la zona" : "Recomendados en la zona"}</h2><a href="#directorio">Ver directorio</a></div>
     ${destacados.length ? `<div class="grid">${destacados.map(b => tarjeta(b, fav)).join("")}</div>` : vacio("Aún no hay negocios en esta zona. <a href=\"#registrar\">Registra el primero</a>.")}
   </section>
-
-  ${proxEv.length ? `<section class="evlado">
-    <div class="sec-head"><div><h2>Qué hacer en Querétaro</h2>${evCerca ? `<p class="muted">Aún no hay en ${esc(zonaSimple(estado.f.zona))}; mira estos cerca de ti.</p>` : ""}</div><a href="#eventos">Agenda</a></div>
-    ${proxEv.map(eventoMini).join("")}
-  </section>` : ""}
 
   ${cupones.length ? `<section class="promos-franja">
     <div class="sec-head"><h2>Cupones y promociones</h2><a href="#cupones">Ver todos</a></div>
     <div class="tickets">${cupones.map(({b,c}) => boleto(b, c)).join("")}</div>
   </section>` : ""}
 
-  ${vecinos.length ? `<section>
+  ${vecinos.length ? `<section class="alt">
     <div class="sec-head"><div><h2>Apoya el comercio local: hecho por tus vecinos</h2><p class="muted">Emprendedores sin local que venden desde casa o en línea.</p></div><a href="#vecinos">Ver todos</a></div>
     <div class="grid">${vecinos.map(b => tarjeta(b, fav)).join("")}</div>
   </section>` : ""}
-
-  </div>
 
   <section class="mimx">
     <div><h2>¿Tienes un negocio en la zona?</h2><p class="muted">Regístrate gratis, con o sin local.</p></div>
@@ -1755,7 +1895,7 @@ function vRegistrar(enviado, adm){
       <fieldset><legend>¿Cómo atiendes a tus clientes?</legend>
         ${Object.entries(TIPOS).map(([k,t],i) => `<label class="opt"><input type="radio" name="tipo" id="tipo-${k}" value="${k}"${i===0?" checked":""}><span>${t.nombre}<small>${k==="local"?"Tienes un local donde te visitan.":k==="domicilio"?"Vas a casa del cliente (plomería, clases, belleza).":"Vendes desde casa o en línea, sin local."}</small></span></label>`).join("")}
       </fieldset>
-      <label class="fld" for="r-nombre">Nombre del negocio<input id="r-nombre" type="text" required></label>
+      <label class="fld" for="r-nombre">Nombre del negocio<input id="r-nombre" type="text" required><span class="hint">Escríbelo como aparece en tu letrero, con mayúsculas solo al inicio de cada palabra (no todo en mayúsculas).</span></label>
       <div class="two">
         <label class="fld" for="r-cat">Categoría<select id="r-cat">${CATEGORIAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join("")}</select></label>
         <label class="fld" for="r-wa">WhatsApp del negocio (10 dígitos; se muestra público para que te escriban)<input id="r-wa" type="tel" inputmode="numeric" maxlength="10" placeholder="4421234567" required></label>
@@ -1776,7 +1916,7 @@ function vRegistrar(enviado, adm){
         <label class="fld" for="r-redes">Instagram o Facebook<input id="r-redes" type="text" placeholder="@tunegocio"></label>
       </div>
       ${adm ? "" : `<fieldset id="campos-fotos" hidden><legend>Fotos (hasta 3)</legend>
-        <p class="muted" style="font-size:.85rem">De tu local, tu producto o tu trabajo. Las reducimos solas para que carguen rápido.</p>
+        <p class="muted" style="font-size:.85rem">De tu local, tu producto o tu trabajo. Si subes tu logo, que sea una imagen cuadrada (por ejemplo 1000 × 1000). Las reducimos solas para que carguen rápido.</p>
         <div class="thumbs" id="fotos-prev"></div>
         <input type="file" id="r-fotos" accept="image/*" multiple aria-label="Agregar fotos">
         <p class="small" id="fotos-msg" role="status" style="color:var(--coral)"></p>
@@ -2707,10 +2847,10 @@ function vPrivacidad(){
 function hoyISO(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function eventos(){ return (DATA.live ? DATA.eventos : EVENTOS.concat(estado.evAprobados)).filter(e => (e.fecha_fin || e.fecha) >= hoyISO()).sort((a,b) => inicioEv(a).localeCompare(inicioEv(b))); }
 const inicioEv = e => e.fecha < hoyISO() ? hoyISO() : e.fecha; // un evento de varios días ya empezado cuenta desde hoy
-function eventoMini(e){
+function eventoMini(e, tag){
   const dia = +e.fecha.slice(8), mes = MESES.at(+e.fecha.slice(5,7) - 1);
   const sem = new Date(e.fecha + "T12:00:00").toLocaleDateString("es-MX", {weekday:"short"});
-  return `<a class="ev-row" href="#eventos"><div class="f" aria-label="${dia} de ${mes}"><b>${dia}</b><span>${mes}</span></div><div><strong>${esc(e.titulo)}</strong><small>${esc(sem)}, ${esc(e.hora)} · ${esc(e.zona)}</small></div></a>`;
+  return `<a class="ev-row" href="#eventos"><div class="f" aria-label="${dia} de ${mes}"><b>${dia}</b><span>${mes}</span></div><div>${tag ? `<span class="tag-finde">${esc(tag)}</span>` : ""}<strong>${esc(e.titulo)}</strong><small>${esc(sem)}, ${esc(e.hora)} · ${esc(e.zona)}</small></div></a>`;
 }
 const DIA_S = ["dom","lun","mar","mié","jue","vie","sáb"];
 const fechaD = iso => new Date(iso + "T12:00:00");
@@ -3042,7 +3182,7 @@ function render(){
   else if(h === "negocios") html = vParaNegocios();
   else { html = vInicio(); nav = "inicio"; }
   if(DATA.error && !DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos"].includes(nav)) html = vErrorRed();
-  if(DATA.cargando && nav === "inicio") html = `<section class="hero">${heroTexto()}<div class="zones-board" role="status"><p class="eyebrow">Explora por zona</p><p class="muted">Cargando…</p></div></section>`;
+  if(DATA.cargando && nav === "inicio") html = `<section class="hero">${heroTexto()}</section><section class="zonas-sec" role="status"><h2>Explora por zona</h2><p class="muted">Cargando…</p></section>`;
   else if(DATA.cargando && ["inicio", "directorio", "vecinos", "cupones", "eventos", "directorio"].includes(nav)) html = '<section><p class="muted" role="status">Cargando…</p></section>';
   app.innerHTML = html;
   if(h.startsWith("editar-")) try{ avanceEd(); }catch(err){}
@@ -3364,4 +3504,23 @@ render();
 cargarPublico();
 setTimeout(() => document.documentElement.classList.remove("cargando"), 4000); // por si la carga se alarga: el pie siempre vuelve a verse
 cargarSinonimos();
+
+/* Menú desplegable de la cabecera y atajos de la portada (búsquedas rápidas, Todo Querétaro) */
+(function(){
+  const menu = () => document.getElementById("navMain"), btn = () => document.getElementById("btnMenu");
+  const cerrar = () => { const m = menu(), b = btn(); if(m) m.classList.remove("open"); if(b) b.setAttribute("aria-expanded", "false"); };
+  document.addEventListener("click", e => {
+    const b = e.target.closest("#btnMenu");
+    if(b){ const m = menu(), ab = !m.classList.contains("open"); m.classList.toggle("open", ab); b.setAttribute("aria-expanded", String(ab)); return; }
+    if(!e.target.closest("#navMain")) cerrar(); else if(e.target.closest("a")) cerrar();
+    const q = e.target.closest("[data-q],[data-q-cat],[data-todoqro]");
+    if(!q) return;
+    e.preventDefault();
+    if(q.hasAttribute("data-todoqro")){ estado.f = {q:"", zona:"", cat:"", tipo:""}; guardar("zq_zona", ""); metrica("zona", "Todo Querétaro"); }
+    else{ estado.f = {q:q.dataset.q || "", zona:estado.f.zona, cat:q.dataset.qCat || "", tipo:q.dataset.qTipo || ""}; if(q.dataset.qCat) metrica("cat", q.dataset.qCat); }
+    irA("#directorio");
+  });
+  document.addEventListener("keydown", e => { if(e.key === "Escape") cerrar(); });
+  window.addEventListener("hashchange", cerrar);
+})();
 </script>

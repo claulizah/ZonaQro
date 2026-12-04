@@ -32,15 +32,15 @@ async function pagina(browser, vp, datos, opciones = {}){
   await p.goto("https://zonaqro.com/#inicio"); await p.waitForSelector(".hero"); await p.clock.runFor(1500); await p.waitForTimeout(300);
   return { ctx, p, s };
 }
-const titulos = p => p.$$eval(".tres-bloques .bloque h2", h => h.map(x => x.textContent.trim()));
-const filas = (p, t) => p.$$eval(".tres-bloques .bloque", (bs, t) => { const b = bs.find(x => x.querySelector("h2").textContent.trim() === t); return b ? [...b.querySelectorAll(".ev-row strong")].map(x => x.textContent.trim()) : null; }, t);
+const titulos = p => p.$$eval("#sec-eventos h2, .tres-bloques .bloque h2", h => h.map(x => x.textContent.trim()));
+const filas = (p, t) => p.$$eval("#sec-eventos, .tres-bloques .bloque", (bs, t) => { const b = bs.find(x => x.querySelector("h2").textContent.trim() === t); return b ? [...b.querySelectorAll(b.id === "sec-eventos" ? ".ev-row:has(.tag-finde) strong" : ".ev-row strong")].map(x => x.textContent.trim()) : null; }, t);
 const sinDesborde = async p => (await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 
 async function casos(browser, nombre, vp){
   console.log("\n== " + nombre);
   { console.log(" Todas las zonas");
     const { ctx, p, s } = await pagina(browser, vp, base);
-    ok(JSON.stringify(await titulos(p)) === JSON.stringify(["Este finde en tu zona", "Nuevos en ZonaQro", "Abierto ahora"]), "salen los tres bloques, en ese orden");
+    ok(JSON.stringify(await titulos(p)) === JSON.stringify(["Este finde en tu zona", "Nuevos en ZonaQro", "Abierto ahora"]), "salen la sección de eventos y los dos bloques, en ese orden");
     ok(JSON.stringify(await filas(p, "Este finde en tu zona")) === JSON.stringify(["Concierto sábado Zibatá", "Bazar domingo Zakia"]), "Este finde: solo sábado y domingo (no el lunes ni el 5 de dic.)");
     ok((await filas(p, "Nuevos en ZonaQro")).length === 3, "Nuevos: muestra los 3 negocios nuevos");
     ok((await filas(p, "Abierto ahora")).length === 3, "Abierto ahora: muestra 3 negocios (de los que hay abiertos)");
@@ -57,7 +57,7 @@ async function casos(browser, nombre, vp){
     ok(!(await titulos(p)).includes("Nuevos en ZonaQro"), "Nuevos se oculta: en Zakia hay menos de 3 nuevos");
     const ab = await filas(p, "Abierto ahora"); ok(!!ab && ab.length > 0, "Abierto ahora sigue con negocios de Zakia");
     ok(ab.every(n => /^Negocio viejo [0-9]*[02468]$/.test(n)), "los negocios mostrados son solo los de Zakia (" + ab.join(", ") + ")");
-    ok(/Zakia/.test(await p.textContent(".tres-bloques .bloque p")), "el bloque dice qué zona se está viendo");
+    ok(/Zakia/.test(await p.textContent("#sec-eventos p")), "el bloque dice qué zona se está viendo");
     ok(s.errores.length === 0, "sin errores de consola"); await ctx.close(); }
   { console.log(" Menos de 3 nuevos");
     const { ctx, p } = await pagina(browser, vp, { negocios: viejos.concat([nuevo("Café Nuevo Uno", ["Zibatá"]), nuevo("Café Nuevo Dos", ["Zibatá"])]), eventos: EVENTOS });

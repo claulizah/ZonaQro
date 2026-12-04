@@ -57,7 +57,7 @@ async function casos(browser, nombre, vp){
     ok(/^https:\/\/wa\.me\/52\d{10}\?text=/.test(wa), "el botón de WhatsApp abre wa.me con el número de ZonaQro y un mensaje");
     await p.click("a.btn.wa"); await p.waitForTimeout(600);
     ok(s.abiertos.some(u => /^https:\/\/wa\.me\//.test(u)), "se abre WhatsApp en otra pestaña");
-    await p.click('a[href="#registrar"]'); await p.waitForSelector("#r-nombre");
+    await p.click('a[href="#registrar"]:visible'); await p.waitForSelector("#r-nombre");
     ok(/#registrar/.test(p.url()) && await p.isVisible("#fReg"), "'Abre el formulario completo' sigue llevando a #registrar");
     await p.goto("https://zonaqro.com/#registrar"); await p.waitForSelector("#fReg"); ok(await p.isVisible("#r-desc"), "#registrar abre directo con su formulario completo"); await ctx.close(); }
   { console.log(" Formulario corto");
@@ -92,7 +92,7 @@ async function casos(browser, nombre, vp){
     ok(s.rpc.some(x => x.p_tipo === "registro_inicio"), "cuenta que empezaron");
     ok(s.rpc.filter(x => x.p_tipo === "registro_envio").length === 1 && s.rpc.some(x => x.p_tipo === "utm_registro" && x.p_ref === REF), "al enviar, el registro queda atribuido a la ola (" + REF + ")"); await ctx.close();
     const r = await pagina(browser, vp, { query: UTM });
-    await r.p.click('a[href="#registrar"]'); await r.p.waitForSelector("#r-nombre");
+    await r.p.click('a[href="#registrar"]:visible'); await r.p.waitForSelector("#r-nombre");
     await r.p.fill("#r-nombre", "Pasteles de prueba"); await r.p.check("#tipo-emprendimiento"); await r.p.selectOption("#r-cat", "tienda"); await r.p.check("#z-Zakia");
     await r.p.fill("#r-desc", "Pasteles y postres por encargo, entrega a domicilio en la zona."); await r.p.fill("#r-ent", "Entrega sin costo"); await r.p.fill("#r-wa", "4421234567"); await r.p.check("#r-ok");
     await r.p.waitForTimeout(2700); await r.p.click("#fReg button[type=submit]"); await r.p.waitForTimeout(700);

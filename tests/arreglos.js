@@ -24,7 +24,7 @@ async function pagina(browser, vp, eventos){
   await p.goto("https://zonaqro.com/#inicio"); await p.waitForTimeout(900);
   return { ctx, p, errores };
 }
-const bloque = async p => p.$$eval(".tres-bloques .bloque, .tres-bloques > *", els => els.map(e => ({ t: (e.querySelector("h2,h3") || {}).textContent || "", x: e.textContent.replace(/\s+/g, " ") })));
+const bloque = async p => p.$$eval(".tres-bloques .bloque, .tres-bloques > *, #sec-eventos", els => els.map(e => ({ t: (e.querySelector("h2,h3") || {}).textContent || "", x: e.textContent.replace(/\s+/g, " ") })));
 async function casos(browser, nombre, vp){
   console.log("\n== " + nombre);
   { console.log(" Este finde en tu zona");
