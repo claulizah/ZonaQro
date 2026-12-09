@@ -558,7 +558,7 @@ const PROD = /(^|\.)zonaqro\.com$|\.github\.io$/.test(location.hostname); // en 
 DATA.live = PROD; DATA.cargando = PROD; // en producción, mientras llegan los datos se muestra "Cargando", nunca los negocios de ejemplo
 const cupDe = b => (b.cupones || []).filter(c => !c.vence || c.vence >= hoyISO()); // las promos vencidas dejan de verse solas
 const BASE_URL = "https://zonaqro.com/";
-const CF_TOKEN = ""; // token de Cloudflare Web Analytics (pégalo aquí cuando lo tengas)
+const CF_TOKEN = "7b7798512c294343a83cb8bd61b55044"; // token de Cloudflare Web Analytics (el sitio zonaqro.com ya usa la instalación manual del snippet)
 const minFichas = () => DATA.live ? 3 : 3; // una zona aparece en el filtro con 3 negocios o más
 try{ SB.token = sessionStorage.getItem("zq_tok"); }catch(e){}
 /* Conteos anónimos (sin IP ni datos personales): solo en el sitio real */
@@ -587,6 +587,18 @@ const UTM = (() => {
   return nuevo;
 })();
 const metricaUtm = tipo => { if(UTM) metrica(tipo, UTM); };
+/* Visita al sitio: se cuenta apenas abre la página, sin esperar a que lleguen negocios y eventos. Antes se contaba hasta terminar de cargar los datos
+   y se perdían quienes cerraban antes (muy común al llegar desde el navegador interno de TikTok o Instagram). Una sola vez por sesión; admin y edición no cuentan. */
+let visitaContada = false;
+function contarVisita(){
+  if(visitaContada || !PROD) return; visitaContada = true;
+  const h = (location.hash || "#inicio").slice(1);
+  if(h === "admin" || h.startsWith("editar-")) return;
+  if(!unaVez("visita")) return;
+  const enviar = (tipo, ref) => { try{ sb("/rest/v1/rpc/registrar_evento", {method:"POST", body:{p_tipo:tipo, p_ref:String(ref || "").slice(0, 60)}, auth:false, keepalive:true}).catch(() => {}); }catch(e){} };
+  enviar("visita", refOrigen() || "sitio"); if(UTM) enviar("utm_visita", UTM);
+}
+contarVisita();
 if(PROD && CF_TOKEN){ const sc = document.createElement("script"); sc.defer = true; sc.src = "https://static.cloudflareinsights.com/beacon.min.js"; sc.setAttribute("data-cf-beacon", JSON.stringify({token:CF_TOKEN})); document.head.appendChild(sc); }
 async function compartir(texto, url){
   try{ if(navigator.share){ await navigator.share({text:texto, url}); return; } }catch(err){ if(err && err.name === "AbortError") return; }
@@ -3054,7 +3066,7 @@ function render(){
     if(h.startsWith("editar-")){ document.title = "Editar tu ficha | ZonaQro"; if(ED.token !== h.slice(7) && !ED.cargando){ ED.datos = null; ED.error = ""; cargarEdicion(h.slice(7)); } } else
     document.title = nb ? nb.nombre + " en " + nb.zonas.join(", ") + " | ZonaQro" : TT[h] ? TT[h] + " | ZonaQro" : "ZonaQro: negocios, servicios y cupones en tu zona";
   }catch(err){}
-  if(h !== "admin" && !h.startsWith("editar-") && PROD && SB.ok && DATA.live){ if(unaVez("visita")){ metrica("visita", refOrigen() || "sitio"); metricaUtm("utm_visita"); } if((h.startsWith("n-") || h.startsWith("opinar-")) && unaVez("v" + h)) metrica("vista", (refNegocio(h.slice(h.indexOf("-")+1)) || {id: h.slice(h.indexOf("-")+1)}).id); if((h === "registrar" || h === "negocios") && unaVez("rv")) metrica("registro_vista", "negocio"); if(h === "publicar-evento" && unaVez("ev")) metrica("evento_vista", "evento"); }
+  if(h !== "admin" && !h.startsWith("editar-") && PROD && SB.ok && DATA.live){ if((h.startsWith("n-") || h.startsWith("opinar-")) && unaVez("v" + h)) metrica("vista", (refNegocio(h.slice(h.indexOf("-")+1)) || {id: h.slice(h.indexOf("-")+1)}).id); if((h === "registrar" || h === "negocios") && unaVez("rv")) metrica("registro_vista", "negocio"); if(h === "publicar-evento" && unaVez("ev")) metrica("evento_vista", "evento"); }
   if(h === "admin" && SB.ok && SB.token && !estado.admin.cargado && !estado.admin.cargando){ estado.admin.cargando = true; cargarAdmin().finally(() => { estado.admin.cargando = false; }); }
   document.querySelectorAll("nav.main a, nav.tabbar a").forEach(a => { if(a.dataset.nav === nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   pintarZona(); pintarContacto(); vigilarBusqueda(h);
